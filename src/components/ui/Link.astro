@@ -24,6 +24,8 @@ interface Props {
 	dir?: 'forward' | 'back' | 'none';
 	/** Leaves the site: the up-right arrow, a new tab, "opens in a new tab" for screen readers. */
 	external?: boolean;
+	/** Standalone only: the label wraps as text; the glyph stays with the last word (plain text only). */
+	wrap?: boolean;
 	/** Visually hidden text after the label, e.g. "for ThingsBoard Cloud". */
 	srSuffix?: string;
 	id?: string;
@@ -37,6 +39,7 @@ const {
 	tone = 'accent',
 	dir = 'forward',
 	external = false,
+	wrap = false,
 	srSuffix,
 	id,
 	class: className,
@@ -45,6 +48,13 @@ const {
 
 const { href } = Astro.props;
 const standalone = variant === 'standalone';
+// `wrap`, as on main's kit (the Trust Center, #767): a standalone label that wraps as text.
+const wraps = standalone && wrap;
+// Wrapping, the words are trimmed and the last one goes with the glyph; markup in the label is left whole.
+const text = wraps && Astro.slots.has('default') ? (await Astro.slots.render('default')).trim() : null;
+const split = text && !text.includes('<') ? text.lastIndexOf(' ') : -1;
+const Tail = split > 0 ? 'span' : Fragment;
+const tailAttrs = split > 0 ? { class: 'ui-link__nowrap' } : {};
 // Whatever opens the new tab, `external` or a `target` passed through, a screen reader hears it.
 const newTab = external || attrs.target === '_blank';
 ---
@@ -58,20 +68,33 @@ const newTab = external || attrs.target === '_blank';
 		standalone && `ui-link--${size}`,
 		`ui-link--${tone}`,
 		standalone && dir === 'back' && 'ui-link--back',
+		wraps && 'ui-link--wrap',
 		className,
 	]}
 	{...newTabAttrs(external)}
 	{...attrs}
 >
-	{/* One line: inside an inline link any whitespace would be underlined. */}
-	{standalone && dir === 'back' && <Icon name="tabler:chevron-left" class="ui-link__glyph" aria-hidden="true" />}
-	<slot />
-	{srSuffix && <span class="ui-sr">{` ${srSuffix}`}</span>}
-	{standalone && dir === 'forward' && !external && (
-		<Icon name="tabler:chevron-right" class="ui-link__glyph" aria-hidden="true" />
-	)}
-	{external && <Icon name="tabler:arrow-up-right" class="ui-link__glyph ui-link__glyph--out" aria-hidden="true" />}
-	{newTab && <span class="ui-sr">{NEW_TAB_NOTE}</span>}
+	{
+		// One expression, so no template whitespace falls between the words and the glyph: inside an
+		// inline link any whitespace would be underlined.
+		[
+			standalone && dir === 'back' && <Icon name="tabler:chevron-left" class="ui-link__glyph" aria-hidden="true" />,
+			text === null ? <slot /> : split > 0 && <Fragment set:html={text.slice(0, split + 1)} />,
+			<Tail {...tailAttrs}>
+				{[
+					text !== null && <Fragment set:html={split > 0 ? text.slice(split + 1) : text} />,
+					srSuffix && <span class="ui-sr">{` ${srSuffix}`}</span>,
+					standalone && dir === 'forward' && !external && (
+						<Icon name="tabler:chevron-right" class="ui-link__glyph" aria-hidden="true" />
+					),
+					external && (
+						<Icon name="tabler:arrow-up-right" class="ui-link__glyph ui-link__glyph--out" aria-hidden="true" />
+					),
+				]}
+			</Tail>,
+			newTab && <span class="ui-sr">{NEW_TAB_NOTE}</span>,
+		]
+	}
 </a>
 
 <style is:global lang="scss">
@@ -188,6 +211,25 @@ const newTab = external || attrs.target === '_blank';
 	}
 
 	// INLINE: in running text, always underlined; 1px at rest, 2px on hover, 3px pressed.
+	// Wrapping: text, not a flex row, so the label wraps; the glyph rides on the last word's baseline.
+	.ui-link--standalone.ui-link--wrap {
+		display: inline;
+		white-space: normal;
+
+		.ui-link__glyph {
+			display: inline-block;
+			vertical-align: -0.25em;
+		}
+
+		.ui-link__glyph--out {
+			vertical-align: -0.125em;
+		}
+	}
+
+	.ui-link__nowrap {
+		white-space: nowrap;
+	}
+
 	.ui-link--inline {
 		text-decoration-line: underline;
 		text-decoration-thickness: 1px;

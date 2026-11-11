@@ -326,6 +326,7 @@ const TOPICS: { group: string; options: { value: string; label: string; prompt: 
 		type FieldControl as Field,
 		type Problem,
 	} from '@util/form-validate';
+	import { bindTrackingFields } from '@util/form-guard';
 
 	// ── Topic select: empty state, per-topic prompt, support note ────────────
 	function updateSelectEmpty(select: HTMLSelectElement) {
@@ -448,53 +449,15 @@ const TOPICS: { group: string; options: { value: string; label: string; prompt: 
 		btn.setAttribute('aria-label', sending ? 'Sending your message' : 'Send message');
 	}
 
-	// ── UTM / tracking helpers ───────────────────────────────────────────────
-	function getURLParam(name: string) {
-		const match = new RegExp('[?&]' + name + '=([^&#]*)').exec(window.location.href);
-		return match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : null;
-	}
-
+	// ── UTM / tracking fields ───────────────────────────────────────────
+	// Main's consent-aware filler (#720, #773): the utm_* and partner fields are filled only with
+	// Marketing consent, the analytics client id only with Analytics, and again on every change.
 	function populateTracking(form: HTMLFormElement) {
-		const utmKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
-		const utmData: Record<string, string> = {};
-
-		utmKeys.forEach((key) => {
-			let value = getURLParam(key);
-			if (value) {
-				localStorage.setItem(key, value);
-			} else {
-				value = localStorage.getItem(key);
-			}
-			if (value) {
-				utmData[key] = value;
-				const el = form.querySelector<HTMLInputElement>(`input[name="${key}"]`);
-				if (el) el.value = value;
-			}
-		});
-
 		const pathEl = form.querySelector<HTMLInputElement>('input[name="path"]');
 		if (pathEl) pathEl.value = window.location.pathname;
 
-		const gaCookie = document.cookie.split('; ').find((r) => r.startsWith('_ga='));
-		if (gaCookie) {
-			const parts = gaCookie.split('.');
-			if (parts.length >= 4) {
-				const clientId = parts[2] + '.' + parts[3];
-				utmData['client_id'] = clientId;
-				const el = form.querySelector<HTMLInputElement>('input[name="client_id"]');
-				if (el) el.value = clientId;
-			}
-		}
-
-		const fpr = localStorage.getItem('fpr');
-		if (fpr) {
-			utmData['fpr'] = fpr;
-			const el = form.querySelector<HTMLInputElement>('input[name="fpr"]');
-			if (el) el.value = fpr;
-		}
-
 		window.dataLayer = window.dataLayer || [];
-		window.dataLayer.push({ event: 'contact-us', ...utmData });
+		window.dataLayer.push({ event: 'contact-us', ...bindTrackingFields(form) });
 	}
 
 	// ── URL param prefill ────────────────────────────────────────────────────

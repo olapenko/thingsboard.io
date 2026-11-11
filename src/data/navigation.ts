@@ -107,6 +107,13 @@ export const productsSubmenu: SubMenu = {
 			perColumn: 3,
 			items: [
 				{
+					href: '/docs/cli/',
+					icon: '/src/assets/images/landings/nav/cli-icon.svg',
+					heading: 'ThingsBoard CLI',
+					description: 'Build IoT solutions with AI agents',
+					linkClass: 'cli-lnk',
+				},
+				{
 					href: '/products/thingsboard-edge/',
 					icon: '/src/assets/images/landings/nav/thingsboard-e-icon.svg',
 					heading: 'Edge',
@@ -333,6 +340,12 @@ export const companySubmenu: SubMenu = {
 					linkClass: 'small-link',
 				},
 				{
+					href: '/trust-center/',
+					icon: '/src/assets/images/landings/nav/trust-s-icon.svg',
+					heading: 'Trust Center',
+					linkClass: 'small-link',
+				},
+				{
 					href: '/blog/',
 					icon: '/src/assets/images/landings/nav/blog-s-icon.svg',
 					heading: 'Blog',
@@ -414,6 +427,12 @@ export const docsSubmenu: SubMenu = {
 			name: 'Product ecosystem',
 			perColumn: 3,
 			items: [
+				{
+					href: '/docs/cli/',
+					heading: 'ThingsBoard CLI',
+					description: 'Build IoT solutions with AI agents',
+					linkClass: 'cli-lnk',
+				},
 				{
 					href: '/docs/edge/pe/',
 					icon: '/src/assets/images/landings/nav/thingsboard-e-icon.svg',

@@ -30,6 +30,8 @@ export interface HeaderConfig {
 	search: boolean;
 	menu: HeaderMenu;
 	cloudSignupIds: boolean;
+	/** Logo and theme toggle only: no navigation, account controls or burger (campaign landings). */
+	minimal: boolean;
 }
 
 export interface HeaderConfigInput {
@@ -38,6 +40,7 @@ export interface HeaderConfigInput {
 	search?: boolean;
 	menu?: HeaderMenu;
 	cloudSignupIds?: boolean;
+	minimal?: boolean;
 }
 
 export function resolveHeaderConfig(input: HeaderConfigInput = {}): HeaderConfig {
@@ -49,5 +52,6 @@ export function resolveHeaderConfig(input: HeaderConfigInput = {}): HeaderConfig
 		search: input.search ?? true,
 		menu: input.menu ?? 'panel',
 		cloudSignupIds: input.cloudSignupIds ?? true,
+		minimal: input.minimal ?? false,
 	};
 }

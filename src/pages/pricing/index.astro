@@ -453,24 +453,20 @@ const cloudRegion = {
 
 <script>
 	import { mountPricingState } from './_pricing-state';
+	import { attributionQuery } from '@util/attribution';
 
 	declare function gtag(...args: unknown[]): void;
 	const report = (event: string, params: Record<string, string>) => {
 		if (typeof gtag !== 'undefined') gtag('event', event, params);
 	};
 
-	// The On-premises plan buttons: the licence portal, with the visitor's UTM and referral ids from
-	// storage, as the page has always sent them; the button's href is the plain address without them.
+	// The On-premises plan buttons: the licence portal, with the visitor's campaign and partner ids
+	// when Marketing consent allows them (`attributionQuery`, main's #720); the button's href is the
+	// plain address without them.
 	const getLicense = (productId: string, planId: string) => {
 		let url = `https://license.thingsboard.io/signup?createSubscription=true&productId=${productId}&planId=${planId}`;
-		try {
-			const utm = JSON.parse(localStorage.getItem('utm') ?? 'null') as Record<string, string> | null;
-			if (utm) Object.keys(utm).forEach((key) => (url += `&${key}=${encodeURIComponent(utm[key])}`));
-			const fpr = localStorage.getItem('fpr');
-			if (fpr) url += `&fpr=${encodeURIComponent(fpr)}`;
-		} catch {
-			/* malformed storage: the plain address still works */
-		}
+		const attribution = attributionQuery();
+		if (attribution) url += `&${attribution}`;
 		report('PriceLink', { event_category: `${productId}/${planId}`, event_label: url });
 		window.open(url, '_blank');
 	};

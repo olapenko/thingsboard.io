@@ -249,22 +249,6 @@ export const FOOTER_SOCIAL = [
 ];
 
 /**
- * The bottom line's legal links: the ones that apply to anyone on any page. There is no site-wide
- * terms or privacy page, so the pair is Cloud's — the service most readers sign up for — and the
- * cookie policy is the site's own (the cookie banner links it too). Named as Cloud's, not as plain
- * "Terms" and "Privacy": they cover the service, and a reader of this site is not only a Cloud user.
- *
- * Left to their own pages: the DPA (both Cloud terms pages link it), the License agreement and the
- * On-premises EULA (paid-licence documents; the On-premises page and the License Portal carry them),
- * the EU Cloud pair, and the Community Grant agreement.
- */
-export const FOOTER_LEGAL: FooterLink[] = [
-	{ label: 'Cloud terms of use', href: '/products/paas/terms-of-use/' },
-	{ label: 'Cloud privacy policy', href: '/products/paas/privacy-policy/' },
-	{ label: 'Cookie policy', href: '/cookie-policy/' },
-];
-
-/**
  * The newsletter block: the heading and consent line from main's footer; the lede rewritten
  * (2026-09-30). It promised "no sales mail", and the list does carry product news, so the promise
  * is the one that holds — no spam — and "roughly monthly" becomes plain words. "About once a

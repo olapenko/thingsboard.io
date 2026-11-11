@@ -1,33 +1,15 @@
-import { CONTACT_PRIVATE_CLOUD } from '@data/cta-destinations';
-import { homeProducts } from './homeProducts';
-import { homeEcosystem } from './homeEcosystem';
+import { CLOUD_REGIONS, type CloudRegion } from '@util/cloud-regions';
 
-/**
- * The installations hub (`/installations/`), rebuilt 2026-09-27: one SECTION per product, in the
- * homepage's idiom — the product's mark on its squircle, its name and one line, the way in, and
- * the ways in — where the old page had a tab per product, each a hero with screenshots, a feature
- * list and a row of deployment logos. What the old page was FOR survives: every installation
- * option it linked, each to its own guide, and the pricing links. What it said about the products
- * does not; the product pages say it.
- *
- * NO PROFESSIONAL EDITION. This site sells two platforms, Cloud and On-premises, and the old
- * page's Community and Professional tabs fold into the one On-premises section: the free guide is
- * the way in, and the licence is a pricing link.
- *
- * The marks, colours, labels and descriptions come from the homepage's own entries, so a change
- * there follows here.
- */
-export interface InstallLink {
+/** The products on the installations hub (`/installations/`), one section each. */
+
+interface InstallLink {
 	label: string;
 	href: string;
 }
 
-/** One way to install, as the old page listed them: its logo, and the guide for it. */
 export interface InstallOption {
 	label: string;
-	/** What the label was qualified with in brackets on the old page, set in grey after it. */
 	note?: string;
-	/** A `/src/assets/images/installation/…` wordmark, 180x36. */
 	logo: string;
 	href: string;
 }
@@ -37,121 +19,67 @@ export interface InstallOptionGroup {
 	items: InstallOption[];
 }
 
-/** A cloud a managed offering runs on: shown, not linked — there is nothing to install. */
-export interface InstallHost {
-	name: string;
-	/** A Simple Icons mark, drawn in one ink; the name is for screen readers only. */
-	icon: string;
-}
-
-/** A second column beside the way in: Cloud's Private Cloud, opening on the clouds it runs on. */
-export interface InstallAside {
+interface InstallAside {
 	title: string;
 	text: string;
 	links: InstallLink[];
-	hosts: InstallHost[];
+	/** The clouds it runs on: Simple Icons marks, shown, not linked. */
+	hosts: { name: string; icon: string }[];
 }
 
-export interface InstallProduct {
-	/** The section's anchor (`/installations/#edge`), and the page nav's link to it. */
+/** A square SVG: its viewBox side and the drawing's box in it, so the tile sizes the drawing, not the padding. */
+interface InstallIcon {
+	src: string;
+	view: number;
+	art: readonly [number, number, number, number];
+}
+
+interface InstallProduct {
 	id: string;
-	/**
-	 * The old tabbed page's ids for this product (`?product=thingsboard-cloud`, `#tab-thingsboard-pe`),
-	 * which docs pages still link: the page's script sends them to this section.
-	 */
-	aliases?: string[];
-	/** The page nav's word for the section, where the tinted word is not it. */
-	navLabel?: string;
 	name: string;
+	/** The page nav's word for the section; on the platforms, also set in `badgeFill`. Must occur in `name`. */
 	nameHighlight?: string;
 	label: string;
 	description: string;
-	icon: string;
-	accent: string;
-	/** The platforms' squircle fill, with the mark knocked out white. The others keep their own mark on the light tile. */
+	icon: InstallIcon;
+	accent?: string;
+	/** Platforms only: fills the tile and the button, and switches the section to `.is-platform`. */
 	badgeFill?: string;
-	/** The platform's glyph, on the button (the homepage's product cards carry it the same way). */
-	cornerIcon?: string;
-	/** The way in. Cloud has none: its region rows are the way in. */
+	buttonIcon?: string;
 	primary?: InstallLink;
-	/** The quiet links beside it: the product page, pricing. */
 	links: InstallLink[];
 	options?: InstallOptionGroup[];
-	/**
-	 * THE REGIONS ARE THE WAY IN: the section lists Cloud's regions under "Try now", one sign-up row
-	 * per region (`RegionChoice`, which reads the regions from `@util/cloud-regions` itself). Cloud is
-	 * two sites with an account on only one, so the region is the one thing to decide, and it is
-	 * decided here rather than behind a dialog. No sign-in: a returning user has the header's.
-	 */
-	regions?: boolean;
+	regions?: readonly CloudRegion[];
 	aside?: InstallAside;
 }
 
-const product = (highlight: string) => {
-	const found = homeProducts.find((p) => p.nameHighlight === highlight);
-	if (!found) throw new Error(`installationsHub: no homepage product highlights "${highlight}"`);
-	return found;
-};
-
-const ecosystem = (name: string) => {
-	const found = homeEcosystem.find((p) => p.name === name);
-	if (!found) throw new Error(`installationsHub: no homepage ecosystem entry named "${name}"`);
-	return found;
-};
-
-const cloud = product('Cloud');
-const onPremises = product('On-premises');
-const edge = ecosystem('Edge');
-const trendz = ecosystem('Trendz');
-const gateway = ecosystem('IoT Gateway');
-
 const logo = (name: string) => `/src/assets/images/installation/${name}`;
+const mark = (name: string) => `/src/assets/images/landings/${name}`;
 
-/**
- * The self-hosted guides for the four clouds — AWS, Azure, GCP, DigitalOcean — sit with
- * On-premises (moved 2026-10-05 from under Private Cloud, where they read as Private Cloud's
- * options): each installs ThingsBoard on the reader's own cloud account, which is self-managed,
- * however far from a server room. Private Cloud names the clouds it runs on instead, unlinked.
- */
-const cloudAccounts: InstallOptionGroup = {
-	title: 'In your cloud account',
-	items: [
-		{ label: 'AWS', logo: logo('aws.svg'), href: '/docs/installation/aws/' },
-		{ label: 'Microsoft Azure', logo: logo('azure.svg'), href: '/docs/installation/azure/' },
-		{ label: 'Google Cloud', logo: logo('gcp.svg'), href: '/docs/installation/gcp/' },
-		{ label: 'DigitalOcean', logo: logo('digital-ocean.svg'), href: '/docs/installation/digital-ocean/' },
-	],
-};
+const TB_ICON: InstallIcon = { src: '/images/pricing/thingsboard-icon.svg', view: 38, art: [4, 4, 30, 30] };
 
 export const installProducts: InstallProduct[] = [
 	{
 		id: 'cloud',
-		aliases: ['thingsboard-cloud'],
-		name: cloud.name,
-		nameHighlight: cloud.nameHighlight,
-		label: cloud.label,
+		name: 'ThingsBoard Cloud',
+		nameHighlight: 'Cloud',
+		label: 'Fully managed, shared or dedicated',
 		description:
-			'Nothing to install. Pick the region your data lives in and start on a free plan; we run the servers, scaling, backups and upgrades.',
-		icon: cloud.icon,
-		accent: cloud.accent,
-		badgeFill: cloud.badgeFill,
-		cornerIcon: cloud.cornerIcon,
-		links: [{ label: 'See plans', href: '/pricing/' }],
-		regions: true,
+			'Sign up and start in 5 minutes — we handle servers, scaling, backups, and upgrades. Start on the free plan and move to a paid subscription as you grow.',
+		icon: TB_ICON,
+		badgeFill: 'var(--color-product-cloud)',
+		links: [{ label: 'See plans', href: '/pricing/?product=thingsboard-cloud' }],
+		regions: CLOUD_REGIONS,
 		aside: {
 			title: 'Private Cloud',
-			// The Private Cloud FAQ's case, cut to one paragraph: isolated, provisioned in hours (the
-			// product page's "in hours"; the FAQ's "1-2 hours"), operated by us, under the SLA in #676's
-			// spelling.
-			text: 'Your own isolated ThingsBoard cluster, provisioned in hours and run by our team: patches, 24/7 monitoring, backups and upgrades, under a 99.9%–99.99% uptime SLA.',
-			// A dedicated cluster is a conversation, so the contact link leads; the comparison follows.
+			text: 'Your own isolated ThingsBoard cluster managed by our team: 24/7 monitoring, security patches, backups and upgrades, under a 99.95%–99.99% uptime SLA.',
 			links: [
-				{ label: 'Contact us', href: CONTACT_PRIVATE_CLOUD },
-				{ label: cloud.action, href: cloud.href },
+				{
+					label: 'Contact us',
+					href: '/contact-us/?subject=Private%20Cloud&pcorder&message=I%20am%20interested%20in%20Private%20Cloud',
+				},
+				{ label: 'Cloud vs Private Cloud', href: '/products/paas/#public-vs-private' },
 			],
-			// Where it runs, not a way in: the logos open the panel as its picture and link nowhere,
-			// since there is nothing to install. DigitalOcean is not among them — Private Cloud does
-			// not run there.
 			hosts: [
 				{ name: 'AWS', icon: 'simple-icons:amazonwebservices' },
 				{ name: 'Azure', icon: 'simple-icons:microsoftazure' },
@@ -161,96 +89,111 @@ export const installProducts: InstallProduct[] = [
 	},
 	{
 		id: 'on-premises',
-		// Both of the old page's self-managed tabs: there is no Professional Edition section.
-		aliases: ['thingsboard-pe', 'thingsboard-ce'],
-		name: onPremises.name,
-		nameHighlight: onPremises.nameHighlight,
-		label: onPremises.label,
+		name: 'ThingsBoard On-premises',
+		nameHighlight: 'On-premises',
+		label: 'Self-managed, on your infrastructure',
 		description:
-			'You run the deployment, on your own servers or fully offline. Free to install; the licence for the advanced features is on the pricing page.',
-		icon: onPremises.icon,
-		accent: onPremises.accent,
-		badgeFill: onPremises.badgeFill,
-		cornerIcon: onPremises.cornerIcon,
-		primary: { label: 'Installation guide', href: '/docs/installation/' },
+			'Run ThingsBoard on your own servers, in a cloud account, or fully offline, and keep your data on your infrastructure. Installation is free — you pay only when you scale beyond the free tier or need your own branding.',
+		icon: TB_ICON,
+		badgeFill: 'var(--brand-pe)',
+		buttonIcon: 'tabler:server',
+		primary: { label: 'Installation guide', href: '/docs/pe/installation/' },
 		links: [
-			{ label: 'See plans', href: '/pricing/' },
-			{ label: onPremises.action, href: onPremises.href },
+			{ label: 'See plans', href: '/pricing/?product=thingsboard-pe' },
+			{ label: 'Explore On-premises', href: '/products/thingsboard-pe/' },
 		],
-		// The old page's server row for this product, its own guides, then its cloud row. "Cluster
-		// setup" goes to the guide's index, as it did: the cluster guides are several, and the index
-		// lists them.
+		// The order of the installation guide's own index.
 		options: [
 			{
 				title: 'On your servers',
 				items: [
-					{ label: 'Ubuntu Server', logo: logo('ubuntu.svg'), href: '/docs/installation/ubuntu/' },
-					{ label: 'CentOS / RHEL Server', logo: logo('cenos-rhel.svg'), href: '/docs/installation/rhel/' },
-					{ label: 'Raspberry Pi', logo: logo('raspberry-pi.svg'), href: '/docs/installation/rpi/' },
 					{
 						label: 'Docker',
 						note: 'Linux / macOS',
 						logo: logo('docker-linux-mac.svg'),
-						href: '/docs/installation/docker/',
+						href: '/docs/pe/installation/docker/',
 					},
 					{
 						label: 'Docker',
 						note: 'Windows',
 						logo: logo('docker-windows.svg'),
-						href: '/docs/installation/docker-windows/',
+						href: '/docs/pe/installation/docker-windows/',
 					},
+					{ label: 'Ubuntu Server', logo: logo('ubuntu.svg'), href: '/docs/pe/installation/ubuntu/' },
+					{ label: 'CentOS / RHEL Server', logo: logo('cenos-rhel.svg'), href: '/docs/pe/installation/rhel/' },
+					{ label: 'Raspberry Pi', logo: logo('raspberry-pi.svg'), href: '/docs/pe/installation/rpi/' },
 					{
 						label: 'Building from source',
 						logo: logo('sources.svg'),
-						href: '/docs/installation/building-from-source/',
+						href: '/docs/pe/installation/building-from-source/',
 					},
-					{ label: 'Cluster setup', logo: logo('kubernetes.svg'), href: '/docs/installation/' },
 				],
 			},
-			cloudAccounts,
+			{
+				title: 'In your cloud account',
+				items: [
+					{ label: 'AWS', logo: logo('aws.svg'), href: '/docs/pe/installation/aws/' },
+					{ label: 'Microsoft Azure', logo: logo('azure.svg'), href: '/docs/pe/installation/azure/' },
+					{ label: 'DigitalOcean', logo: logo('digital-ocean.svg'), href: '/docs/pe/installation/digital-ocean/' },
+					{ label: 'Google Cloud', logo: logo('gcp.svg'), href: '/docs/pe/installation/gcp/' },
+				],
+			},
+			{
+				title: 'As a cluster',
+				items: [
+					{
+						label: 'Docker Compose',
+						logo: logo('docker-compose.svg'),
+						href: '/docs/pe/installation/docker-compose-setup/',
+					},
+					{ label: 'Minikube', logo: logo('minikube.svg'), href: '/docs/pe/installation/minikube-cluster-setup/' },
+					{ label: 'OpenShift', logo: logo('open-shift.svg'), href: '/docs/pe/installation/openshift-cluster-setup/' },
+				],
+			},
 		],
 	},
 	{
 		id: 'edge',
-		aliases: ['thingsboard-edge'],
 		name: 'ThingsBoard Edge',
 		nameHighlight: 'Edge',
-		label: edge.label,
-		description: edge.description,
-		icon: edge.icon,
-		accent: edge.accent,
-		primary: { label: 'Installation guide', href: '/docs/edge/installation/' },
+		label: 'Edge computing',
+		description:
+			'Processes and visualizes data locally at the network edge, enabling autonomous operation during connectivity outages. Manage every remote edge location from one platform.',
+		icon: { src: mark('ce/thingsboard-e-icon.svg'), view: 54, art: [5, 5, 44, 44] },
+		accent: '#0f9b8e',
+		primary: { label: 'Installation guide', href: '/docs/edge/pe/installation/' },
 		links: [
-			{ label: 'See plans', href: '/pricing/?active=thingsboard-edge' },
-			{ label: edge.action, href: edge.href },
+			{ label: 'See plans', href: '/pricing/?product=thingsboard-pe' },
+			{ label: 'See how Edge works', href: '/products/thingsboard-edge/' },
 		],
 		options: [
 			{
 				title: 'Install on',
 				items: [
-					{ label: 'Ubuntu Server', logo: logo('ubuntu.svg'), href: '/docs/edge/installation/ubuntu/' },
-					{ label: 'CentOS / RHEL Server', logo: logo('cenos-rhel.svg'), href: '/docs/edge/installation/rhel/' },
 					{
 						label: 'Docker',
 						note: 'Linux / macOS',
 						logo: logo('docker-linux-mac.svg'),
-						href: '/docs/edge/installation/docker/',
+						href: '/docs/edge/pe/installation/docker/',
 					},
 					{
 						label: 'Docker',
 						note: 'Windows',
 						logo: logo('docker-windows.svg'),
-						href: '/docs/edge/installation/docker-windows/',
+						href: '/docs/edge/pe/installation/docker-windows/',
+					},
+					{ label: 'Ubuntu Server', logo: logo('ubuntu.svg'), href: '/docs/edge/pe/installation/ubuntu/' },
+					{ label: 'CentOS / RHEL Server', logo: logo('cenos-rhel.svg'), href: '/docs/edge/pe/installation/rhel/' },
+					{ label: 'Raspberry Pi', logo: logo('raspberry-pi.svg'), href: '/docs/edge/pe/installation/rpi/' },
+					{
+						label: 'Docker Compose',
+						logo: logo('docker-compose.svg'),
+						href: '/docs/edge/pe/installation/docker-compose-setup/',
 					},
 					{
 						label: 'Building from source',
 						logo: logo('sources.svg'),
-						href: '/docs/edge/installation/building-from-source/',
-					},
-					{
-						label: 'Edge cluster setup',
-						logo: logo('docker-compose.svg'),
-						href: '/docs/edge/installation/docker-compose-setup/',
+						href: '/docs/edge/pe/installation/building-from-source/',
 					},
 				],
 			},
@@ -258,25 +201,22 @@ export const installProducts: InstallProduct[] = [
 	},
 	{
 		id: 'trendz',
-		aliases: ['thingsboard-trendz'],
 		name: 'Trendz Analytics',
 		nameHighlight: 'Trendz',
-		label: trendz.label,
-		description: trendz.description,
-		icon: trendz.icon,
-		accent: trendz.accent,
+		label: 'AI-Powered IoT Analytics',
+		description:
+			'Turns telemetry into business KPIs and actionable insights — forecasting, anomaly detection, predictive maintenance. Build metrics and explore data without code.',
+		icon: { src: mark('ce/trendz-icon.svg'), view: 54, art: [0, 1, 54, 37.63] },
+		accent: '#1976d2',
 		primary: { label: 'Installation guide', href: '/docs/trendz/installation/' },
 		links: [
-			{ label: 'See plans', href: '/pricing/' },
-			{ label: trendz.action, href: trendz.href },
+			{ label: 'See plans', href: '/pricing/?product=thingsboard-pe' },
+			{ label: 'Explore Trendz', href: '/products/trendz/' },
 		],
 		options: [
 			{
 				title: 'Install on',
 				items: [
-					{ label: 'Trendz Cloud', logo: logo('trendz-cloud.svg'), href: '/docs/trendz/installation/cloud/' },
-					{ label: 'Ubuntu Server', logo: logo('ubuntu.svg'), href: '/docs/trendz/installation/ubuntu/' },
-					{ label: 'CentOS / RHEL Server', logo: logo('cenos-rhel.svg'), href: '/docs/trendz/installation/rhel/' },
 					{
 						label: 'Docker',
 						note: 'Linux / macOS',
@@ -289,22 +229,29 @@ export const installProducts: InstallProduct[] = [
 						logo: logo('docker-windows.svg'),
 						href: '/docs/trendz/installation/docker-windows/',
 					},
+					{ label: 'Ubuntu Server', logo: logo('ubuntu.svg'), href: '/docs/trendz/installation/ubuntu/' },
+					{ label: 'CentOS / RHEL Server', logo: logo('cenos-rhel.svg'), href: '/docs/trendz/installation/rhel/' },
+					{ label: 'Kubernetes', logo: logo('kubernetes.svg'), href: '/docs/trendz/installation/kubernetes/' },
+					{
+						label: 'Docker Compose',
+						logo: logo('docker-compose.svg'),
+						href: '/docs/trendz/installation/docker-compose-setup/',
+					},
+					{ label: 'Trendz Cloud', logo: logo('trendz-cloud.svg'), href: '/docs/trendz/installation/cloud/' },
 				],
 			},
 		],
 	},
 	{
 		id: 'gateway',
-		navLabel: 'IoT Gateway',
 		name: 'IoT Gateway',
-		nameHighlight: 'Gateway',
-		label: gateway.label,
-		description: gateway.description,
-		icon: gateway.icon,
-		accent: gateway.accent,
+		label: 'Protocol bridge',
+		description:
+			'Brings legacy equipment online. Modbus, OPC UA, BACnet, SNMP, KNX and 25+ industrial protocols, translated to MQTT. Open-source, runs on any hardware.',
+		icon: { src: mark('ce/gateway-icon.svg'), view: 54, art: [6.33, 4.26, 41.34, 45.48] },
+		accent: '#7b3fe4',
 		primary: { label: 'Installation guide', href: '/docs/iot-gateway/installation/' },
-		links: [{ label: gateway.action, href: gateway.href }],
-		// Not on the old page; the guide's own options.
+		links: [{ label: 'See supported protocols', href: '/docs/iot-gateway/' }],
 		options: [
 			{
 				title: 'Install on',
@@ -322,16 +269,31 @@ export const installProducts: InstallProduct[] = [
 						href: '/docs/iot-gateway/installation/docker-windows/',
 					},
 					{
-						label: 'Python package',
-						logo: logo('python.svg'),
-						href: '/docs/iot-gateway/installation/pip-installation/',
+						label: 'Remote Agent',
+						logo: logo('tb-agent-docker.svg'),
+						href: '/docs/iot-gateway/installation/agent-installation/',
 					},
 					{
-						label: 'Debian package',
+						label: 'Ubuntu Server',
 						logo: logo('ubuntu.svg'),
 						href: '/docs/iot-gateway/installation/deb-installation/',
 					},
-					{ label: 'RPM package', logo: logo('cent-os.svg'), href: '/docs/iot-gateway/installation/rpm-installation/' },
+					{
+						label: 'AlmaLinux / RHEL Server',
+						logo: logo('alma-linux-redhat.svg'),
+						href: '/docs/iot-gateway/installation/rpm-installation/',
+					},
+					{
+						label: 'Raspberry Pi',
+						logo: logo('raspberry-pi.svg'),
+						href: '/docs/iot-gateway/installation/deb-installation/',
+					},
+					{ label: 'Python', logo: logo('python.svg'), href: '/docs/iot-gateway/installation/pip-installation/' },
+					{
+						label: 'Building from source',
+						logo: logo('github.svg'),
+						href: '/docs/iot-gateway/installation/source-installation/',
+					},
 				],
 			},
 		],

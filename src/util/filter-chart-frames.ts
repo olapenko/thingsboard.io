@@ -1,32 +1,22 @@
 /**
- * The keyframes of `FilterChart`'s loop, for a given limit. One function for both sides: the page
- * renders the default limit's with it, and the chart's script rewrites them with it when the limit
- * is dragged, so the replay and the first play cannot be timed differently.
+ * The keyframes of `FilterChart`'s loop for a given limit: rendered with the page and rewritten by the
+ * chart's script on a drag, so the first play and a replay share one schedule.
  *
- * THE CLIMB HAS ONE PACE AND ONE END: the live bar takes the same few seconds to the top of its range
- * (`peak`) whatever the limit is — the door stays open; the rule does not stop it — so the limit
- * only sets the moment it crosses, turns red and raises the alarm. A limit at or above the peak
- * fires nothing. After the bar stops: it holds (long enough after the crossing for the alarm to
- * settle), then the live bar and what it raised fade, and the loop starts over.
- *
- * Built by concatenation, not template literals: the component also builds strings in its
- * frontmatter, and Astro's frontmatter scanner loses its place in nested template literals.
+ * Built by concatenation, not template literals: Astro's frontmatter scanner loses its place in
+ * nested template literals.
  */
 
-export interface FilterChartGeo {
-	/** The plot's floor and top, in the frame's units, and the open time at its top, in seconds. */
+interface FilterChartGeo {
 	base: number;
 	top: number;
 	yMax: number;
 }
 
-export interface FilterChartFrames {
+interface FilterChartFrames {
 	css: string;
-	/** The climb as [loop %, open seconds], for the live reading; it ends at the peak. */
+	/** The climb as [loop %, open seconds], for the live reading. */
 	climb: [number, number][];
-	/** The loop's length, in seconds. */
 	loop: number;
-	/** Whether the live bar crosses the limit at all. */
 	fires: boolean;
 }
 
@@ -35,12 +25,10 @@ const START = 0.3;
 const FULL = 3.5;
 const HOLD = 1.4;
 const FADE = 0.35;
-/** The fade, for the chart's script: a let-go limit clears the held picture over the same time. */
 export const FILTER_CHART_FADE_S = FADE;
 
-/** The rule's output, as the chart's handle captions it: how many openings are over the limit. */
 export const alarmCount = (n: number) => (n === 1 ? '1 alarm' : n + ' alarms');
-/** The least the picture holds after the crossing: the alarm's rise and ring (`alarm` below) settle. */
+/** The least the picture holds after the crossing, so the alarm's rise and ring settle. */
 const SETTLE = 1.2;
 
 export function filterChartFrames(uid: string, limit: number, peak: number, geo: FilterChartGeo): FilterChartFrames {
@@ -58,7 +46,6 @@ export function filterChartFrames(uid: string, limit: number, peak: number, geo:
 	const k = (name: string, body: string) => '@keyframes ' + uid + '-' + name + ' { ' + body + ' } ';
 	const at = (t: number) => p(tCross + t);
 
-	// The bar from nothing to its full height, and its reading riding its top from the floor up.
 	let css =
 		k('grow', '0%, ' + p(START) + '% { transform: scaleY(0); } ' + p(tStop) + '%, 100% { transform: scaleY(1); }') +
 		k(
@@ -115,8 +102,7 @@ export function filterChartFrames(uid: string, limit: number, peak: number, geo:
 			k('alarm', '0%, 100% { opacity: 0; }');
 
 	const on = "[data-fch='" + uid + "'] ";
-	// The resting picture, outside the motion query: the bar at its peak, and whether it fired. The
-	// animations override it; without motion (and after a drag's replay) it is what shows.
+	// The resting picture, outside the motion query: what shows without motion.
 	const ink = fires ? 'var(--fch-alarm)' : 'var(--fch-hue)';
 	css += on + '.fch__live { fill: ' + ink + '; } ' + on + '.fch__readout { fill: ' + ink + '; } ';
 	const run = (name: string, ease = 'linear') => uid + '-' + name + ' var(--fch-loop) ' + ease + ' infinite';

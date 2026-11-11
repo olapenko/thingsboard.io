@@ -93,11 +93,13 @@ if (!onPremises?.options || !cloud?.regions)
  * the server OS, the cluster, the board — and a link to the rest. Picked by guide, so a relabel in the
  * hub follows.
  */
+// The hub's On-premises guides are the PE docs since main's #752/#734; the cluster is its first
+// cluster guide (Docker Compose), where the old hub had one "cluster setup" entry.
 const PICK = [
-	'/docs/installation/docker/',
-	'/docs/installation/ubuntu/',
-	'/docs/installation/',
-	'/docs/installation/rpi/',
+	'/docs/pe/installation/docker/',
+	'/docs/pe/installation/ubuntu/',
+	'/docs/pe/installation/docker-compose-setup/',
+	'/docs/pe/installation/rpi/',
 ];
 const guides = onPremises.options.flatMap((g) => g.items);
 export const BOOKEND_PLATFORMS: InstallOption[] = PICK.map((href) => {

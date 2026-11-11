@@ -12,8 +12,9 @@ import { CHAT_LAUNCHER, CHAT_SKIN, YOURGPT_WIDGET_ID } from '@data/chat-widget';
  * go: the parser would end the head at it. So the launcher ships in a <template> and is cloned into
  * the body as the page boots — scoped styles and icon included, since both travel with the markup.
  *
- * The widget still loads as it did: on the first interaction, or after 10s (see
- * `DeferredLoadTrigger` for the schedule). A click on the launcher before that loads it on the spot.
+ * Their script loads on the first click on the launcher and not before, as main's does since #720:
+ * no third-party request, and none of its cookies, until the reader asks for the chat
+ * (`wireFloatingLaunchers` → `whenChat` in `@util/chat-widget`).
  */
 ---
 
@@ -27,21 +28,6 @@ import { CHAT_LAUNCHER, CHAT_SKIN, YOURGPT_WIDGET_ID } from '@data/chat-widget';
 	// Before their root exists, so their launcher is hidden and the skin applies from its first paint.
 	document.documentElement.dataset.chatSkin = skin;
 	window.YGC_WIDGET_ID = widgetId;
-
-	const injectWidget = () => {
-		if (document.getElementById('yourgpt-chatbot')) return;
-		const script = document.createElement('script');
-		script.src = 'https://widget.yourgpt.ai/script.js';
-		script.id = 'yourgpt-chatbot';
-		script.async = true;
-		document.body.appendChild(script);
-	};
-
-	const loadWidget = () => {
-		(window.requestIdleCallback || ((cb) => setTimeout(cb, 200)))(injectWidget);
-	};
-
-	(window.__deferOnInteraction || ((cb) => cb()))(loadWidget, 10000);
 </script>
 
 <script>
