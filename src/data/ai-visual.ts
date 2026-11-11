@@ -74,7 +74,7 @@ export const AI_ASSISTANT_DEMO = {
 			working: 'Checking your freezers and alerts…',
 			actions: ['Alarm rule ‘<b>Freezer Door Open</b>’ created', 'Notification rule ‘<b>Door Alert</b>’ created'],
 			reply:
-				'Done. A <code data-severity="critical">CRITICAL</code> alarm fires when a door stays open over 5 min and clears when it closes. The store manager gets an email right away.',
+				'Done. A <code data-severity="critical">CRITICAL</code> alarm fires when a door stays open over 3 min and clears when it closes. The store manager gets an email right away.',
 		},
 		{
 			prompt: 'Chart how long they stay open, per day',

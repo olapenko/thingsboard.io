@@ -62,7 +62,7 @@ export const homeEcosystem: EcosystemItem[] = [
 		addOn: true,
 	},
 	{
-		name: 'Mobile App Builder',
+		name: 'Mobile App',
 		label: 'iOS & Android',
 		description:
 			'Dashboards, alarms and device control in your pocket. Push notifications when something needs attention, and white-label builds you can ship under your own brand.',
