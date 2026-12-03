@@ -1,0 +1,293 @@
+/* ThingsBoard blog visual kit — kit.css
+   Components: .shot (a screenshot or a looped clip, with .ring / .patch) · .panel (gradient
+   surface) · .compare (slider) · .grid with .block / .card · .stepper · .schema (diagram) ·
+   .cta. README.md has the contract.
+   Depends on the site's design tokens (--color-*, --spacing-*, --radius-*) which thingsboard.io
+   defines on :root with a [data-theme='dark'] override. Everything below is scoped to class
+   names, so it can be dropped into the blog content styles as-is or split into components.
+   Dark mode: every color is a token; dark values are defined twice — for an explicit
+   [data-theme='dark'] (what the site sets) and for prefers-color-scheme when no theme is set
+   (what a standalone page gets) — so no component ever reads in one theme only. */
+
+/* ── kit tokens ───────────────────────────────────────────────────────────── */
+:root {
+	--radius-shot: 6px;                                   /* same radius the blog gives inline images */
+	--shadow-shot: 0 1px 2px rgba(13, 39, 67, .06), 0 12px 32px -8px rgba(13, 39, 67, .18), 0 2px 6px rgba(13, 39, 67, .05);
+	--accent-ring: #2a7dec;                               /* annotation ring, not a UI color */
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) { --shadow-shot: 0 1px 2px rgba(0, 0, 0, .4), 0 16px 40px -8px rgba(0, 0, 0, .6); --accent-ring: #78b4f5; }
+}
+:root[data-theme='dark'] { --shadow-shot: 0 1px 2px rgba(0, 0, 0, .4), 0 16px 40px -8px rgba(0, 0, 0, .6); --accent-ring: #78b4f5; }
+
+/* .shot: the media frame. Its direct child is an <img> (a screenshot) or a <video> (a short
+   muted loop; see the video block below): rounding, a soft shadow, a surface while the file
+   loads. Placed two ways: on its own at column width, or inside a .panel. Annotations are
+   absolutely positioned siblings in % of the box: .ring draws 8px outside its element with a
+   wide glow so it reads as an overlay; .patch paints over a region. */
+.shot { position: relative; border-radius: var(--radius-shot); box-shadow: var(--shadow-shot); background: var(--color-bg-light); }
+.shot > :is(img, video) { display: block; width: 100%; height: auto; border-radius: var(--radius-shot); }   /* width/height attributes (and a poster) reserve the box */
+
+/* Loading. Every <img> carries its natural width/height, so the browser reserves the box
+   (and its aspect ratio) before the file arrives; rings and patches are placed in % of that
+   box, so they are right from the first paint. The wrapper shows its own light surface until
+   the image lands, then the image fades in. Without kit.js nothing is hidden. */
+.kit-js .shot > img, .kit-js .compare img { opacity: 0; transition: opacity .35s ease; }
+.kit-js .shot > img.is-loaded, .kit-js .compare img.is-loaded { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .kit-js .shot > img, .kit-js .compare img { transition: none; } }
+
+.ring { position: absolute; pointer-events: none; }
+.ring::before { content: ''; position: absolute; inset: -8px; border: 2px solid var(--accent-ring); border-radius: 12px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-ring) 18%, transparent), 0 0 0 16px color-mix(in srgb, var(--accent-ring) 7%, transparent), 0 0 24px 10px color-mix(in srgb, var(--accent-ring) 12%, transparent); }
+.ring--pill::before { border-radius: 999px; }
+/* Review-time only. Once a patch is final it moves into the asset: a `patch` entry in the
+   post's images.json paints the same rectangle at crop time (tools/prepare-images.py), so the
+   lightbox and the 2x file show the fix too and the overlay is removed. */
+.patch { position: absolute; background: #fff; pointer-events: none; }
+
+/* Lightbox. Same markup and classes as the blog template's own (.blog-lightbox), so the site
+   can keep one implementation: every .shot img opens at its natural size, or at data-full when
+   a larger file exists. data-no-lightbox on an image, a wrapper, .blog-content or <html> opts
+   that scope out; on <html> it disables the lightbox for the page. */
+.kit-js .shot > img { cursor: zoom-in; }
+.kit-js [data-no-lightbox] .shot > img, .kit-js .shot > img[data-no-lightbox] { cursor: default; }
+/* Looks like the blog template's lightbox. Visibility is switched by kit.js, not by a transition:
+   .active shows it (and the close button can take focus at once), .closing keeps it visible
+   through the fade-out while it no longer catches pointer events. */
+.blog-lightbox { position: fixed; inset: 0; z-index: 9999; display: flex; justify-content: center; align-items: center; background: rgba(0, 0, 0, .85); opacity: 0; visibility: hidden; pointer-events: none; cursor: zoom-out; transition: opacity .25s; }
+.blog-lightbox.active { opacity: 1; visibility: visible; pointer-events: auto; }
+.blog-lightbox.closing { visibility: visible; }
+.blog-lightbox img { max-width: 90vw; max-height: 90vh; object-fit: contain; border-radius: 8px; cursor: default; }
+.blog-lightbox__close { position: absolute; top: 20px; right: 24px; border: none; background: none; color: #fff; opacity: .7; font-size: 36px; line-height: 1; cursor: pointer; transition: opacity .15s; }
+.blog-lightbox__close:hover { opacity: 1; }
+
+/* .panel: a gradient surface that holds a smaller .shot (still or clip): a dialog cut out
+   of its screenshot at the default width, or (--wide) a whole screen with a small margin, which
+   is how a full-screen capture or recording with no browser frame of its own gets one. */
+.panel { --p1: #e9f1fb; --p2: #e4f3ef; display: grid; place-items: center; padding: 24px; border-radius: var(--radius-shot); background: linear-gradient(135deg, var(--p1), var(--p2)); }
+.panel .shot { width: 100%; max-width: 520px; }
+.panel--wide .shot { max-width: 92%; }
+/* --wide needs a full row: in a half-width .block it would shrink its shot inside the same
+   24px padding its neighbour fills, so the two panels' margins would differ. */
+.block:not(.wide) .panel--wide .shot { max-width: 520px; }
+/* --bleed: the image is the panel. No padding, no .shot (so no shadow and no lightbox), the
+   panel's rounding clips it. For captures whose own background does the framing. */
+.panel--bleed { padding: 0; overflow: hidden; background: var(--color-bg-light); }
+.panel--bleed img { display: block; width: 100%; height: auto; }
+.panel--dark { --p1: #00403a; --p2: #0f5d8f; background: linear-gradient(135deg, var(--p1), #0b5a6c 55%, var(--p2)); }   /* the highlight: at most one per section */
+.panel--dark .shot { box-shadow: 0 2px 4px rgba(0, 0, 0, .25), 0 18px 40px -10px rgba(0, 0, 0, .55); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .panel { --p1: #1c2733; --p2: #1a2a28; } }
+:root[data-theme='dark'] .panel { --p1: #1c2733; --p2: #1a2a28; }
+
+/* .compare: before/after slider, ported from the use-case ImageComparison component.
+   --vertical turns the divider horizontal (drag up and down), added on request for a toolbar
+   or a header row that changed; the default divider is the one to reach for, since screens
+   are laid out in columns and a horizontal cut runs through every widget in a row. */
+.compare { position: relative; overflow: hidden; border-radius: var(--radius-shot); box-shadow: var(--shadow-shot); cursor: ew-resize; user-select: none; touch-action: none; background: var(--color-bg-light); }
+.compare img { display: block; width: 100%; height: auto; pointer-events: none; }
+.compare__overlay { position: absolute; inset: 0; overflow: hidden; clip-path: inset(0 50% 0 0); }
+.compare__overlay img { width: 100%; height: 100%; object-fit: cover; object-position: left top; }
+.compare__handle { position: absolute; top: 0; left: 50%; width: 3px; height: 100%; background: #fff; transform: translateX(-50%); box-shadow: 0 0 10px rgba(0, 0, 0, .45); z-index: 2; }
+.compare__handle::before { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 40px; height: 40px; border-radius: 50%; background: #fff; border: 2px solid #212529; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23212529' stroke-width='2'%3E%3Cpath d='M18 8l4 4-4 4'/%3E%3Cpath d='M6 8l-4 4 4 4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: center; background-size: 24px; }
+.compare__tag { position: absolute; bottom: 12px; z-index: 3; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; background: rgba(23, 24, 28, .72); color: #fff; pointer-events: none; }
+.compare__tag--a { left: 12px; }
+.compare__tag--b { right: 12px; }
+.compare--vertical { cursor: ns-resize; }
+.compare--vertical .compare__overlay { clip-path: inset(0 0 50% 0); }
+.compare--vertical .compare__handle { top: 50%; left: 0; width: 100%; height: 3px; transform: translateY(-50%); }
+.compare--vertical .compare__handle::before { transform: translate(-50%, -50%) rotate(90deg); }
+.compare--vertical .compare__tag--a { top: 12px; bottom: auto; }
+.compare--vertical .compare__tag--b { right: auto; left: 12px; }
+
+/* .grid: the one layout for side-by-side content. Two columns by default. */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 32px; margin: var(--spacing-4) 0 var(--spacing-6); }
+.grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.grid--tight { gap: 12px; }
+.grid > .wide { grid-column: 1 / -1; }
+.grid + .grid { margin-top: 40px; }   /* consecutive grids keep the row gap; block margins would collapse to 24px */
+@media (width <= 749px) { .grid, .grid--3 { grid-template-columns: 1fr; } }
+
+/* items: .block is text + visual with no chrome; .card is the bordered version */
+.block, .card { display: flex; flex-direction: column; gap: 6px; }
+.card { padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-bg-surface); }
+.card--muted { background: transparent; }
+.card--icon { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 16px; row-gap: 4px; align-content: start; }   /* rows keep their size; a shorter card does not push its text down */
+.card--icon .stile { grid-row: 1 / 3; }
+.card--icon .sub { line-height: 48px; }
+.sub { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.4; color: var(--color-text); }
+.blog-content :is(.block, .card) p { margin: 0; font-size: .9375rem; line-height: 1.6; }
+.block .panel { margin-top: 10px; flex: 1; }
+.block.wide .panel { flex: 0 0 auto; }
+.num { width: 26px; height: 26px; border-radius: 50%; background: var(--color-primary); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+
+/* .stepper: a horizontal sequence for short steps; number, connector, title and one line.
+   The numbered .card--muted is the roomier alternative when each step needs a sentence or two. */
+.stepper { display: flex; margin: var(--spacing-4) 0 var(--spacing-6); padding: 0; list-style: none; counter-reset: step; }
+.stepper li { flex: 1 1 0; min-width: 0; position: relative; padding-right: 20px; }
+.stepper li:last-child { padding-right: 0; }
+.stepper li::before { counter-increment: step; content: counter(step); position: relative; z-index: 1; width: 26px; height: 26px; margin-bottom: 10px; border-radius: 50%; background: var(--color-primary); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+.stepper li::after { content: ''; position: absolute; top: 13px; left: 32px; right: 8px; border-top: 1px solid var(--color-border-light); }
+.stepper li:last-child::after { display: none; }
+.stepper .sub { display: block; margin-bottom: 4px; }
+.blog-content .stepper p { margin: 0; font-size: .875rem; line-height: 1.55; }
+/* --vertical (for review): the phone layout at every width, for steps that carry a paragraph
+   and a visual each, the "Step N" sections of the how-to posts. */
+.stepper--vertical { flex-direction: column; gap: 20px; }
+.stepper--vertical li { padding: 0 0 0 40px; }
+.stepper--vertical li::before { position: absolute; left: 0; top: 0; margin: 0; }
+.stepper--vertical li::after { top: 30px; bottom: -18px; left: 13px; right: auto; border-top: none; border-left: 1px solid var(--color-border-light); }
+.stepper--vertical :is(.shot, .panel) { margin-top: 12px; }
+.blog-content .stepper--vertical p { font-size: .9375rem; }
+@media (width <= 599px) {
+	.stepper { flex-direction: column; gap: 16px; }
+	.stepper li { padding: 0 0 0 40px; }
+	.stepper li::before { position: absolute; left: 0; top: 0; margin: 0; }
+	.stepper li::after { top: 30px; bottom: -14px; left: 13px; right: auto; border-top: none; border-left: 1px solid var(--color-border-light); }
+}
+
+/* ── .schema: diagrams in the docs style — UNDER REVIEW ───────────────────
+   Ships for simple linear rows; the layered variant, the lightbox and an HTML→SVG source are
+   roadmap items (README, "The diagram component"). Palette tokens and .stile stay regardless.
+   Same palette as the docs diagram SVGs (src/assets/schemas, 105 light/dark pairs, exported
+   from Figma): a tinted box with a 1px stroke, a square icon tile in the family's dark shade,
+   bold labels, short arrows colored like the box they leave, and — on complex diagrams — a
+   dotted grid behind everything.
+   Three families are already site tokens and are referenced (SVG hex as fallback): blue is
+   Starlight's accent, grey is Starlight's gray scale, teal is --color-light-blue. Purple, yellow,
+   green and pink exist only inside the SVGs today; promoting them to tokens is the next step,
+   so that SVG exports and this component read from one place. */
+:root {
+	--schema-dot: var(--sl-color-gray-2, #c1c3c8);          /* grid dots, drawn at 50 % */
+	--schema-arrow: var(--sl-color-gray-4, #555962);
+	--sb-grey-fill: var(--sl-color-gray-1, #edeef3);   --sb-grey-stroke: var(--sl-color-gray-4, #555962);   --sb-grey-tile: var(--sl-color-gray-4, #555962);   --sb-grey-ico: #fff;
+	--sb-blue-fill: var(--sl-color-accent-low, #cfd4fc); --sb-blue-stroke: var(--sl-color-accent, #3d50f5);   --sb-blue-tile: var(--sl-color-accent, #3d50f5);   --sb-blue-ico: #fff;
+	--sb-teal-fill: var(--color-light-blue-low, #d6e7e5); --sb-teal-stroke: var(--color-light-blue, #00695c); --sb-teal-tile: var(--color-light-blue, #00695c); --sb-teal-ico: #fff;
+	--sb-purple-fill: #edd1fa; --sb-purple-stroke: #bb3df5; --sb-purple-tile: #660891; --sb-purple-ico: #fff;
+	--sb-yellow-fill: #fceac5; --sb-yellow-stroke: #f5bb3d; --sb-yellow-tile: #73520d; --sb-yellow-ico: #fff;
+	--sb-green-fill: #defbd0;  --sb-green-stroke: #4fdf0c;  --sb-green-tile: #28650b;  --sb-green-ico: #fff;
+	--sb-pink-fill: #f9c3d6;   --sb-pink-stroke: #f53d7d;   --sb-pink-tile: #8a0f3a;   --sb-pink-ico: #fff;
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		--schema-dot: var(--sl-color-gray-5, #353841); --schema-arrow: var(--sl-color-gray-3, #888c96);
+		--sb-grey-fill: var(--sl-color-gray-5, #353841);   --sb-grey-stroke: var(--sl-color-gray-3, #888c96);   --sb-grey-tile: var(--sl-color-gray-3, #888c96);        --sb-grey-ico: #17181c;
+		--sb-blue-fill: var(--sl-color-accent-low, #17264f); --sb-blue-stroke: var(--sl-color-accent, #3369ff);   --sb-blue-tile: var(--sl-color-accent-high, #b3c7ff);   --sb-blue-ico: #17264f;
+		--sb-teal-fill: var(--color-light-blue-low, #1d3739); --sb-teal-stroke: var(--color-light-blue, #3fd9d1); --sb-teal-tile: var(--color-light-blue-high, #a4eeea); --sb-teal-ico: #1d3739;
+		--sb-purple-fill: #40224e; --sb-purple-stroke: #bd53ee; --sb-purple-tile: #ebccfa; --sb-purple-ico: #40224e;
+		--sb-yellow-fill: #4e4022; --sb-yellow-stroke: #eebd53; --sb-yellow-tile: #f9e8c3; --sb-yellow-ico: #4e4022;
+		--sb-green-fill: #304e22;  --sb-green-stroke: #84ee53;  --sb-green-tile: #bdf6a2;  --sb-green-ico: #304e22;
+		--sb-pink-fill: #4e2232;   --sb-pink-stroke: #ee5389;   --sb-pink-tile: #f9c3d6;   --sb-pink-ico: #4e2232;
+	}
+}
+:root[data-theme='dark'] {
+	--schema-dot: var(--sl-color-gray-5, #353841); --schema-arrow: var(--sl-color-gray-3, #888c96);
+	--sb-grey-fill: var(--sl-color-gray-5, #353841);   --sb-grey-stroke: var(--sl-color-gray-3, #888c96);   --sb-grey-tile: var(--sl-color-gray-3, #888c96);        --sb-grey-ico: #17181c;
+	--sb-blue-fill: var(--sl-color-accent-low, #17264f); --sb-blue-stroke: var(--sl-color-accent, #3369ff);   --sb-blue-tile: var(--sl-color-accent-high, #b3c7ff);   --sb-blue-ico: #17264f;
+	--sb-teal-fill: var(--color-light-blue-low, #1d3739); --sb-teal-stroke: var(--color-light-blue, #3fd9d1); --sb-teal-tile: var(--color-light-blue-high, #a4eeea); --sb-teal-ico: #1d3739;
+	--sb-purple-fill: #40224e; --sb-purple-stroke: #bd53ee; --sb-purple-tile: #ebccfa; --sb-purple-ico: #40224e;
+	--sb-yellow-fill: #4e4022; --sb-yellow-stroke: #eebd53; --sb-yellow-tile: #f9e8c3; --sb-yellow-ico: #4e4022;
+	--sb-green-fill: #304e22;  --sb-green-stroke: #84ee53;  --sb-green-tile: #bdf6a2;  --sb-green-ico: #304e22;
+	--sb-pink-fill: #4e2232;   --sb-pink-stroke: #ee5389;   --sb-pink-tile: #f9c3d6;   --sb-pink-ico: #4e2232;
+}
+.schemas p { margin-bottom: var(--spacing-2); }
+.schema-wrap { overflow-x: auto; margin: 0 0 var(--spacing-4); }
+/* --grid: the dotted background the docs use on multilayer diagrams; rows and labels inside
+   share one grid. Plain .schema-wrap for a single simple row (as in a release post). */
+.schema-wrap--grid { padding: 20px 20px 12px; border-radius: var(--radius-shot); background-color: var(--color-bg-surface); background-image: radial-gradient(color-mix(in srgb, var(--schema-dot) 50%, transparent) 1.1px, transparent 1.3px); background-size: 16px 16px; background-position: 4px 4px; }
+.schema { display: flex; align-items: center; gap: 3px; width: max-content; padding: 2px 0; }
+.schema + .schema { margin-top: 12px; }
+.sbox { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; padding: 7px 12px 7px 7px; border-radius: 7px; border: 1px solid var(--sb-stroke); background: var(--sb-fill); color: var(--color-text); font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.sbox--grey   { --sb-fill: var(--sb-grey-fill);   --sb-stroke: var(--sb-grey-stroke);   --sb-tile: var(--sb-grey-tile);   --sb-ico: var(--sb-grey-ico); }
+.sbox--blue   { --sb-fill: var(--sb-blue-fill);   --sb-stroke: var(--sb-blue-stroke);   --sb-tile: var(--sb-blue-tile);   --sb-ico: var(--sb-blue-ico); }
+.sbox--teal   { --sb-fill: var(--sb-teal-fill);   --sb-stroke: var(--sb-teal-stroke);   --sb-tile: var(--sb-teal-tile);   --sb-ico: var(--sb-teal-ico); }
+.sbox--purple { --sb-fill: var(--sb-purple-fill); --sb-stroke: var(--sb-purple-stroke); --sb-tile: var(--sb-purple-tile); --sb-ico: var(--sb-purple-ico); }
+.sbox--yellow { --sb-fill: var(--sb-yellow-fill); --sb-stroke: var(--sb-yellow-stroke); --sb-tile: var(--sb-yellow-tile); --sb-ico: var(--sb-yellow-ico); }
+.sbox--green  { --sb-fill: var(--sb-green-fill);  --sb-stroke: var(--sb-green-stroke);  --sb-tile: var(--sb-green-tile);  --sb-ico: var(--sb-green-ico); }
+.sbox--pink   { --sb-fill: var(--sb-pink-fill);   --sb-stroke: var(--sb-pink-stroke);   --sb-tile: var(--sb-pink-tile);   --sb-ico: var(--sb-pink-ico); }
+/* icons in tiles are Tabler, the site's icon set: tools/tabler.py <name> prints one as inline SVG */
+.stile { --size: 28px; width: var(--size); height: var(--size); border-radius: 4px; background: var(--sb-tile); color: var(--sb-ico); display: grid; place-items: center; flex-shrink: 0; }
+.stile svg { width: calc(var(--size) * .64); height: calc(var(--size) * .64); }
+.stile--48 { --size: 48px; border-radius: 6px; }
+.sarrow { flex: 0 0 auto; display: block; width: 26px; height: 12px; color: var(--schema-arrow); }
+.sarrow--grey { color: var(--sb-grey-stroke); } .sarrow--blue { color: var(--sb-blue-stroke); } .sarrow--teal { color: var(--sb-teal-stroke); } .sarrow--purple { color: var(--sb-purple-stroke); } .sarrow--yellow { color: var(--sb-yellow-stroke); } .sarrow--green { color: var(--sb-green-stroke); } .sarrow--pink { color: var(--sb-pink-stroke); }
+
+/* A clip in a .shot. Markup:
+   <figure><div class="shot"><video autoplay muted loop playsinline preload="metadata"
+     poster="…poster.jpg" width="1600" height="1008"><source src="…webm" type="video/webm">
+     <source src="…mp4" type="video/mp4"></video></div><figcaption>…</figcaption></figure>
+   kit.js pauses it off-screen; under prefers-reduced-motion it shows the poster and a play
+   button (.shot--paused, .shot__play). Clips are not lightbox targets. */
+.shot--paused video { cursor: pointer; }
+.shot__play { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; border-radius: 50%; border: none; background: rgba(23, 24, 28, .72); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.shot__play svg { width: 22px; height: 22px; margin-left: 3px; }
+
+/* .cta: in-post call to action, usually the last block before the share row */
+.cta { margin: var(--spacing-8) 0 0; padding: 28px 32px; border-radius: var(--radius-xl); border: 1px solid var(--color-border); text-align: center; }
+.cta p { margin: 0 0 16px; color: var(--color-text-secondary); }
+.cta .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.cta a, .btn { display: inline-block; padding: 12px 24px; border-radius: 6px; font-weight: 600; text-decoration: none; }   /* BlogButton's box */
+.cta a.primary, .btn--primary { background: var(--color-primary); color: #fff; }
+.cta a.outline, .btn--outline { color: var(--color-text); border: 1px solid var(--color-border-light); }
+/* hovers are the kit's own: the blog template only underlines links on hover, and the
+   existing BlogCTA fades its buttons to 85 % with an inline handler. .btn is the same button
+   on its own in the text (the live blog's BlogButton), for review. */
+.cta a, .btn { transition: background-color .15s, border-color .15s, color .15s; }
+.cta a:hover, .btn:hover { text-decoration: none; }
+.cta a.primary:hover, .btn--primary:hover { background: color-mix(in srgb, var(--color-primary) 85%, #000); }
+.cta a.outline:hover, .btn--outline:hover { border-color: var(--color-text); background: var(--color-bg-light); }
+.cta a:focus-visible, .btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+
+/* ── FOR REVIEW: elements the live blog builds by hand ─────────────────────
+   From a survey of the 51 posts (README, "What the blog uses today"): notes as bold "Tip:"
+   paragraphs or BlogNote; pull and customer quotes as the template's blockquote; alternating
+   text + image rows with inline styles; wide tables with no scroll wrapper; "Step N" headings;
+   Q&A interviews as bold "Q:" paragraphs; nothing at the top of a release post that lists what
+   is in it. One class each, the same tokens, nothing used in a post yet.
+   Where the site already has the style, these carry its values, not new ones: .note is
+   BlogNote's rule (3px primary rule, 6 % tint, --radius-md) with a label and a warn variant
+   added; .btn is BlogButton's box (12px 24px, 6px radius) with the CTA's hover; .table-wrap
+   wraps the template's own table styles. Integration means aliasing, not restyling. */
+.note { margin: 0 0 var(--spacing-6); padding: var(--spacing-4) var(--spacing-5, 20px); border-left: 3px solid var(--color-primary); border-radius: 0 var(--radius-md, 6px) var(--radius-md, 6px) 0; background: color-mix(in srgb, var(--color-primary) 6%, transparent); }
+.note--warn { border-left-color: var(--color-notice); background: color-mix(in srgb, var(--color-notice) 8%, var(--color-bg)); }
+.note__label { display: block; margin-bottom: 4px; font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--color-primary); }
+.note--warn .note__label { color: var(--color-notice); }
+.blog-content .note p { margin: 0; font-size: .9375rem; line-height: 1.6; }
+.blog-content .note p + p { margin-top: 8px; }
+
+/* .quote: a pull quote or a customer quote with its attribution; the template's blockquote
+   stays the tinted note-like box, which is the wrong register for a quotation */
+.quote { margin: var(--spacing-6) 0; padding: 2px 0 2px 20px; border-left: 3px solid var(--color-border-light); }
+.blog-content .quote p { margin: 0 0 8px; font-size: 1.125rem; line-height: 1.6; color: var(--color-text); }
+.quote cite { font-style: normal; font-size: .875rem; color: var(--color-text-muted); }
+
+/* .feature: one row of text beside a visual, alternating sides with --flip; the "feature
+   list" of a product post when each item deserves its own row rather than a grid tile */
+.feature { display: grid; grid-template-columns: 2fr 3fr; gap: 24px 32px; align-items: center; margin: var(--spacing-6) 0; }
+.feature + .feature { margin-top: 40px; }
+.feature--flip > :first-child { order: 2; }
+.feature .sub { margin-bottom: 6px; }
+.blog-content .feature p { margin: 0; font-size: .9375rem; line-height: 1.6; }
+@media (width <= 749px) { .feature { grid-template-columns: 1fr; } .feature--flip > :first-child { order: 0; } }
+
+/* .table-wrap: a wide table scrolls instead of breaking the column; --compare makes the first
+   column the row header and centres the values, for edition and version comparisons */
+.table-wrap { overflow-x: auto; margin: var(--spacing-4) 0 var(--spacing-6); }
+.table-wrap table { min-width: 560px; margin: 0; }
+.table--compare td { text-align: center; }
+.table--compare :is(th, td):first-child { text-align: left; font-weight: 600; color: var(--color-text); white-space: nowrap; }
+
+/* .qa: an interview; the question carries a mark, the answer is indented under it */
+.qa { margin: var(--spacing-4) 0 var(--spacing-6); }
+.qa dt { display: flex; gap: 10px; align-items: baseline; margin: 0 0 6px; font-weight: 600; color: var(--color-text); }
+.qa dt::before { content: 'Q'; flex: 0 0 auto; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-primary); color: #fff; font-size: 11px; font-weight: 700; }
+.qa dd { margin: 0 0 20px 32px; }
+.blog-content .qa dd p { margin: 0 0 8px; }
+
+/* .glance: what is in this release, as links to its sections, at the top of a release post */
+.glance { margin: var(--spacing-4) 0 var(--spacing-8); padding: 18px 22px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+.glance .sub { margin-bottom: 8px; }
+.blog-content .glance ul { margin: 0; padding: 0; list-style: none !important; columns: 2; column-gap: 24px; }   /* the template forces discs with !important */
+.blog-content .glance li { margin: 0 0 6px; break-inside: avoid; font-size: .9375rem; line-height: 1.5; }
+.glance a { text-decoration: none; }
+.glance a:hover { text-decoration: underline; }
+@media (width <= 599px) { .blog-content .glance ul { columns: 1; } }
