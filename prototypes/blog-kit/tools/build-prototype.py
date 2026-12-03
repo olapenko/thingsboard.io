@@ -37,6 +37,15 @@ def bar_for_post(demo: str) -> tuple[str, str]:
     return css, rewrite_links(bar)
 
 
+# the site's header and promo band are fixed to the top; under the kit's 48px bar they move down by
+# its height, and the bar is fixed too so the three stay stacked while the page scrolls
+SHELL_UNDER_BAR = """
+	.kit-bar { position: fixed !important; top: 0; left: 0; right: 0; z-index: 9000 !important; }
+	#promo-banner { top: 48px !important; }
+	header.header { top: calc(48px + var(--promo-cur, 0px)) !important; }
+	body { padding-top: calc(48px + 64px + var(--promo-h)) !important; }
+"""
+
 THEME_JS = """<script>
 	(function () {
 		var root = document.documentElement, btn = document.getElementById('kit-theme');
@@ -65,6 +74,9 @@ def main(out: str) -> None:
     for f in ('kit.css', 'kit.js'):
         shutil.copy(KIT / f, pub / f)
     copy_tree(EX / 'thingsboard-4-4' / 'images', pub / 'images')
+    for f in (EX / 'shell').iterdir():
+        if f.suffix in ('.webp', '.svg', '.png'):
+            shutil.copy(f, pub / 'images' / f.name)
     for folder in (EX / 'thingsboard-4-4' / 'video', EX / 'kit-demo' / 'video'):
         if folder.is_dir():
             copy_tree(folder, pub / 'video')
@@ -74,11 +86,12 @@ def main(out: str) -> None:
     demo = (EX / 'kit-demo.html').read_text()
     bar_css, bar = bar_for_post(demo)
     h = (EX / 'thingsboard-4-4' / 'index.html').read_text()
-    style = re.search(r'<style>.*?</style>', h, re.S).group(0)
+    head = re.search(r'<head>(.*)</head>', h, re.S).group(1)
+    style = '\n'.join(re.findall(r'<style>.*?</style>|<script>.*?</script>', head, re.S))   # page styles, the shell's, the theme setter
     body = re.search(r'<body>(.*)</body>', h, re.S).group(1)
     page = ('<title>Post preview · Blog visual kit</title>\n<link rel="stylesheet" href="kit.css" />\n' + style + '\n'
-            + '<style>\n' + bar_css + '\n\t.header { top: 48px !important; }\n</style>\n' + bar + THEME_JS + body)
-    page = page.replace('<script src="../../kit.js"></script>', '<script src="kit.js"></script>')
+            + '<style>\n' + bar_css + SHELL_UNDER_BAR + '</style>\n' + bar + THEME_JS + body)
+    page = page.replace('<script src="../../kit.js"></script>', '<script src="kit.js"></script>').replace('../shell/', 'images/')
     page = page.replace('Reference page for the blog visual kit (see ../../README.md). Copy follows the draft; captions, author and date are placeholders.',
                         'Reference page for the blog visual kit. Copy follows the draft; captions, author and date are placeholders. <a href="demo.html">Open the kit demo &rarr;</a>')
     assert '../' not in page, 'a relative path survived in index.html'

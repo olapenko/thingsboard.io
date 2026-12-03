@@ -18,8 +18,11 @@ prototypes/blog-kit/
 │   ├── tabler.py            prints a Tabler icon (the site's icon set) as inline SVG for a tile or a card
 │   ├── build-guide.py       renders GUIDE.md to examples/guide.html
 │   ├── build-prototype.py   assembles the three pages and their media into one folder for the shared artifact
+│   ├── extract-shell.mjs    copies the site's blog header and footer (markup, the CSS that touches them, images) into examples/shell/
+│   ├── sync-shell.py        puts examples/shell/ into every post page, between its shell markers
 │   └── capture-window.js    bookmarklet: opens the page in a chrome-free popup sized 1280 × 800 for a capture
 └── examples/
+    ├── shell/               the site's header and footer as the posts show them (generated: extract-shell.mjs)
     ├── thingsboard-4-4/     the 4.4 release post as a static page (reference implementation)
     │   ├── images.json      crops and patches for its screenshots
     │   └── videos.json      crops and trims for its clips
@@ -37,6 +40,13 @@ Open either example by serving this folder (`python3 -m http.server`, then
 `/examples/thingsboard-4-4/` or `/examples/kit-demo.html`). The examples carry a copy of
 the blog page shell (header, post frame, share row, footer) inline so they look like the live
 site; that shell is **not** part of the kit — the site already has it.
+
+The header and footer are copied from the site, not redrawn: when the site's chrome changes,
+run `node tools/extract-shell.mjs <a blog post on pnpm dev>` and `python3 tools/sync-shell.py`.
+Each post page marks the three places they go (`<!-- shell:css -->`, `<!-- shell:header -->`,
+`<!-- shell:footer -->`); the post frame, the share row and the page's own styles stay
+hand-kept. The copy is static: the mega menu's panels, search and the cloud region dialog are
+left out, and the footer's Appearance switch is wired by the page's own script.
 
 ## What to integrate
 
