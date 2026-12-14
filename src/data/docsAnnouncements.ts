@@ -41,7 +41,7 @@ const sourceAvailable = {
  * two of the four community products are deliberately out:
  *
  *  - **Edge** — announced: Community Edge stops at 4.3.x like Community Edition.
- *  - **Mobile** — the mobile app stays Apache 2.0, so a license-change notice
+ *  - **Mobile** — the mobile app stays BSD 3-Clause, so a license-change notice
  *    would misstate its licensing status.
  *  - **TBMQ** — moving to a site of its own; out of scope for the BUSL work.
  *

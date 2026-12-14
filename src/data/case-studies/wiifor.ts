@@ -76,7 +76,7 @@ export const data: CaseStudyData = {
 			},
 			{
 				title: 'Ready-to-use mobile applications for customer services',
-				text: 'Wiifor clients can also benefit from dedicated mobile applications connected to their ThingsBoard-based services. These applications can be customized for each project or customer environment, providing a branded and user-friendly mobile experience without the need for a full custom mobile development project.<br/><br/>The ThingsBoard Mobile Application Builder makes it possible to deliver cross-platform applications for both Android and iOS, with customized navigation, access to dashboards, device data, alarms, and mobile push notifications. For Wiifor clients, this means faster deployment of mobile services, easier access to operational information in the field, and real-time notifications when important events or alarms occur.',
+				text: 'Wiifor clients can also benefit from dedicated mobile applications connected to their ThingsBoard-based services. These applications can be customized for each project or customer environment, providing a branded and user-friendly mobile experience without the need for a full custom mobile development project.<br/><br/>Built on the open-source ThingsBoard Mobile Application, these applications run on both Android and iOS, with customized navigation, access to dashboards, device data, alarms, and mobile push notifications. For Wiifor clients, this means faster deployment of mobile services, easier access to operational information in the field, and real-time notifications when important events or alarms occur.',
 				image: '/images/case-studies/wiifor-4.webp',
 				imageAlt: 'Ready-to-use mobile applications for customer services',
 			},

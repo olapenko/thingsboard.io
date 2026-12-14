@@ -210,7 +210,7 @@ export const data: UseCaseData = {
 				color: 'purple',
 				title: 'Tank status on your phone',
 				description:
-					'Check tank levels and respond to alarms in a mobile app built with the ThingsBoard Mobile Application Builder.',
+					'Check tank levels and respond to alarms in the ThingsBoard Mobile Application, or in your own branded mobile app built on it.',
 				href: '/docs/mobile/pe/',
 				linkText: 'Learn more about the mobile application',
 			},

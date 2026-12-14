@@ -69,7 +69,7 @@ export const advantagesCards: AdvantageCard[] = [
 		color: 'purple',
 		title: 'Mobile application',
 		description:
-			'Build your own IoT mobile application with minimum coding effort using ThingsBoard Mobile Application Builder.',
+			'Use the open-source ThingsBoard Mobile Application for iOS and Android as is, or as the base of your own branded IoT mobile app.',
 		href: '/docs/mobile/pe/',
 		linkText: 'Learn more about mobile application',
 	},
