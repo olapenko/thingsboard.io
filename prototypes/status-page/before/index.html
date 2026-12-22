@@ -1,0 +1,1144 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACME status</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2-2563eb">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#38BDF8">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#2563EB">
+<script>try{var t=localStorage.getItem("status-theme")||matchMedia("(prefers-color-scheme:light)").matches&&"light"||"dark";document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+  :root { color-scheme:dark; --bg:#0f172a; --panel:#1b2336; --surface:#272f42; --surface-soft:#20283a; --line:#475569; --text:#f8fafc; --muted:#a8b3c4; --green:#4ade80; --yellow:#fbbf24; --orange:#fb923c; --red:#f87171; --none:#64748b; --blue:#38BDF8; --on-accent:#082f49; --chart-green:#22c55e; --chart-yellow:#fbbf24; --chart-orange:#f97316; --chart-red:#ef4444; --chart-none:#526176; --green-bg:rgba(74,222,128,.14); --yellow-bg:rgba(251,191,36,.15); --orange-bg:rgba(251,146,60,.15); --red-bg:rgba(248,113,113,.15); --none-bg:rgba(100,116,139,.18); --shadow:0 4px 16px rgba(2,6,23,.28),0 14px 36px rgba(2,6,23,.16); --motion-fast:140ms; --motion-slider:320ms; --ease-slider:cubic-bezier(.4,0,.2,1); }
+  :root[data-theme="light"] { color-scheme:light; --bg:#f3f6fb; --panel:#fff; --surface:#edf2f7; --surface-soft:#f7f9fc; --line:#d5dee9; --text:#172033; --muted:#526175; --green:#137a3b; --yellow:#946000; --orange:#b83b0c; --red:#ce2424; --none:#66758a; --blue:#2563EB; --on-accent:#fff; --chart-green:#22c55e; --chart-yellow:#fbbf24; --chart-orange:#f97316; --chart-red:#ef4444; --chart-none:#cbd5e1; --green-bg:#dcfce7; --yellow-bg:#fff1bd; --orange-bg:#ffe5d0; --red-bg:#ffe0e0; --none-bg:#e4eaf1; --shadow:0 2px 5px rgba(30,41,59,.08),0 14px 34px rgba(30,41,59,.09); }
+  * { box-sizing: border-box; }
+  html { scrollbar-gutter: stable; overflow-x:clip; }
+  body { margin:0; overflow-x:clip; background:var(--bg); color:var(--text); font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; min-height:100vh; }
+  :focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+  .skip-link { position:fixed; z-index:100; top:8px; left:8px; translate:0 -150%; padding:10px 14px; border-radius:8px; background:var(--text); color:var(--bg); font-weight:700; }
+  .skip-link:focus { translate:0; }
+  .shell { width:min(1280px,calc(100% - 40px)); margin:0 auto; padding:40px 0 64px; }
+  .top { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:22px; margin-bottom:18px; }
+  .top-meta { display:flex; align-items:center; gap:10px; }
+  .theme-toggle { width:40px; height:40px; padding:9px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); box-shadow:var(--shadow); cursor:pointer; }
+  .theme-toggle svg { display:block; width:20px; height:20px; }
+  .theme-moon { display:none; }
+  :root[data-theme="light"] .theme-sun { display:none; }
+  :root[data-theme="light"] .theme-moon { display:block; }
+  .theme-toggle:hover { border-color:var(--blue); }
+  .brand { display:flex; align-items:center; gap:10px; margin:0; font-size:21px; letter-spacing:-.02em; }
+  .brand-copy { min-width:0; overflow-wrap:anywhere; }
+  .brand-icon { flex:none; width:48px; height:48px; padding:11px; border:1px solid color-mix(in srgb,var(--blue) 32%,transparent); border-radius:12px; background:color-mix(in srgb,var(--blue) 10%,transparent); color:var(--blue); }
+  .updated { color:var(--muted); font:12px ui-monospace,SFMono-Regular,monospace; }
+  h2 { margin:34px 0 14px; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.12em; }
+  .tabs { display:grid; grid-template-columns:repeat(2,1fr); gap:5px; width:max-content; margin:0; padding:4px; border:1px solid var(--line); border-radius:12px; background:var(--panel); box-shadow:var(--shadow); }
+  .tab-indicator { grid-column:1; grid-row:1; min-width:0; border-radius:7px; pointer-events:none; background:var(--blue); box-shadow:0 3px 12px color-mix(in srgb,var(--blue) 34%,transparent); will-change:transform; transform:translate3d(0,0,0); transition:transform var(--motion-slider) var(--ease-slider); }
+  .tabs[data-active="components"] .tab-indicator { transform:translate3d(calc(100% + 5px),0,0); }
+  .tab { z-index:1; grid-row:1; min-height:40px; padding:8px 18px; border:0; border-radius:7px; background:transparent; color:var(--muted); cursor:pointer; font:700 13px/1 Inter,ui-sans-serif,system-ui,sans-serif; touch-action:manipulation; transition:color var(--motion-fast) ease,background-color var(--motion-fast) ease,opacity var(--motion-fast) ease; }
+  #tab-endpoints { grid-column:1; }
+  #tab-components { grid-column:2; }
+  .tab:hover:not([aria-selected="true"]) { color:var(--text); background:var(--surface-soft); }
+  .tab:active { opacity:.78; }
+  .tab[aria-selected="true"] { color:var(--on-accent); }
+  /* Both tab panels share the same grid cell, so while a switch's crossfade
+     has both temporarily unhidden (see swapPanels' JS) the container is as
+     tall as the taller of the two - no abrupt height snap mid-fade. Once
+     settled (hidden again via [hidden] -> real display:none, not just
+     invisible), the inactive panel stops contributing to that height
+     entirely, so a short tab's page doesn't carry a long tab's leftover
+     scroll space forever - only the ~250ms transition briefly does. */
+  .tab-panels { display:grid; }
+  .tab-panel { grid-area:1/1; min-width:0; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
+  .adaptive-cards { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+  .probe-card,.history-card,.empty-card { border:1px solid var(--line); border-radius:12px; background:var(--panel); box-shadow:var(--shadow); }
+  .probe-card { display:flex; flex-direction:column; min-width:0; padding:18px 20px; transition:transform .15s ease,border-color .15s ease; }
+  .probe-card:hover { transform:translateY(-2px); border-color:color-mix(in srgb,var(--blue) 30%,var(--line)); }
+  .probe-head { display:flex; justify-content:space-between; align-items:center; gap:8px; min-width:0; margin-bottom:11px; }
+  /* Single-line status cards (nothing below the head) - .probe-head's 11px
+     bottom margin exists to separate it from content underneath; with no
+     such content it's just dead space. --row folds the head's content into
+     one compact line instead; --accent additionally trades that margin for
+     a status-colored left rail, for cards with one overall color to show
+     (components) rather than several independently-colored pills
+     (endpoints, where a rail would just repeat information already on the
+     pills). */
+  .probe-card--row { flex:0 1 auto; flex-direction:row; align-items:center; min-width:0; overflow:visible; padding:14px 18px; }
+  .probe-card--row .probe-head { display:grid; grid-template-columns:minmax(0,1fr) max-content; align-items:center; width:100%; min-width:0; margin-bottom:0; flex:1 1 auto; overflow:visible; }
+  .probe-card--row .probe-head > * { min-width:0; }
+  .probe-card--accent { border-left-width:3px; }
+  .protocol { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--blue); font:700 13px ui-monospace,SFMono-Regular,monospace; text-transform:uppercase; letter-spacing:.03em; }
+  .state { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; justify-self:end; padding:5px 11px; border-radius:999px; font-size:11px; font-weight:700; background:var(--surface); }
+  .endpoint-summary { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:5px; min-width:0; max-width:100%; overflow:visible; }
+  .endpoint-pill { position:relative; display:inline-flex; flex:none; align-items:center; gap:5px; padding:4px 7px; border-radius:999px; white-space:nowrap; font:700 10px/1.3 ui-monospace,SFMono-Regular,monospace; cursor:default; transition:filter .12s ease; }
+  .endpoint-pill:hover,.endpoint-pill:focus { filter:brightness(1.12); outline:none; }
+  .endpoint-pill:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  .endpoint-pill-dot { width:7px; height:7px; flex:none; border-radius:50%; background:currentColor; box-shadow:0 0 6px currentColor; }
+  .endpoint-tip { position:absolute; left:0; bottom:calc(100% + 8px); z-index:5; display:grid; gap:3px; width:max-content; max-width:calc(100vw - 24px); padding:8px 10px; border:1px solid var(--line); border-radius:7px; background:var(--surface); color:var(--text); box-shadow:var(--shadow); font:11px/1.5 ui-monospace,SFMono-Regular,monospace; font-weight:400; white-space:normal; overflow-wrap:anywhere; opacity:0; visibility:hidden; translate:var(--tooltip-shift,0px) 0; pointer-events:none; transition:opacity .12s; }
+  .endpoint-pill:focus .endpoint-tip { opacity:1; visibility:visible; }
+  @media(hover:hover){ .endpoint-pill:hover .endpoint-tip { opacity:1; visibility:visible; } }
+  .endpoint-empty { color:var(--muted); font:12px ui-monospace,SFMono-Regular,monospace; }
+  .history-list { overflow:visible; border:1px solid var(--line); border-radius:12px; background:var(--panel); box-shadow:var(--shadow); }
+  .history-range-control { display:flex; align-items:center; gap:10px; }
+  .history-toolbar-meta { color:var(--muted); font:11px ui-monospace,SFMono-Regular,monospace; white-space:nowrap; }
+  .history-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 16px; margin:34px 0 14px; }
+  .history-heading h2 { margin:0; }
+  .range-switch { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; width:max-content; padding:3px; border:1px solid var(--line); border-radius:9px; background:var(--panel); }
+  .range-indicator { grid-column:1; grid-row:1; border-radius:5px; pointer-events:none; background:var(--blue); will-change:transform; transform:translate3d(0,0,0); transition:transform var(--motion-fast) var(--ease-slider); }
+  .range-switch[data-range="60"] .range-indicator { transform:translate3d(calc(100% + 2px),0,0); }
+  .range-switch[data-range="90"] .range-indicator { transform:translate3d(calc(200% + 4px),0,0); }
+  .range-option { z-index:1; grid-row:1; min-width:76px; min-height:36px; padding:5px 9px; border:0; border-radius:5px; background:transparent; color:var(--muted); cursor:pointer; font:700 11px/1 ui-monospace,SFMono-Regular,monospace; white-space:nowrap; transition:color var(--motion-fast) ease,opacity var(--motion-fast) ease; }
+  .range-option:nth-of-type(1) { grid-column:1; }
+  .range-option:nth-of-type(2) { grid-column:2; }
+  .range-option:nth-of-type(3) { grid-column:3; }
+  .range-option:hover:not([aria-checked="true"]) { color:var(--text); }
+  .range-option:active { opacity:.78; }
+  .range-option[aria-checked="true"] { color:var(--on-accent); }
+  .history-card { display:grid; grid-template-columns:minmax(120px,180px) minmax(0,1fr) 72px; align-items:center; gap:16px; padding:13px 16px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; box-shadow:none; }
+  .history-track { width:100%; min-width:0; }
+  .history-card:last-child { border-bottom:0; }
+  .uptime { justify-self:end; padding:4px 8px; border-radius:7px; font:700 11px ui-monospace,SFMono-Regular,monospace; }
+  .bars { display:flex; width:100%; gap:2px; height:26px; padding:4px; border:1px solid var(--line); border-radius:7px; background:var(--surface-soft); }
+  .day { position:relative; width:0; flex:1 1 0; min-width:0; border-radius:2px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.08); transition:transform .12s,filter .12s; }
+  .day:hover { transform:scaleY(1.12); filter:brightness(1.25); z-index:10; }
+  .day-tip { position:absolute; left:50%; bottom:calc(100% + 9px); translate:calc(-50% + var(--tooltip-shift,0px)) 0; width:max-content; max-width:calc(100vw - 24px); padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:var(--surface); color:var(--text); box-shadow:var(--shadow); font:11px/1.45 ui-monospace,SFMono-Regular,monospace; overflow-wrap:anywhere; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .12s; }
+  .day:focus .day-tip { opacity:1; visibility:visible; }
+  @media(hover:hover){ .day:hover .day-tip { opacity:1; visibility:visible; } }
+  .day:focus-visible { outline:2px solid var(--blue); outline-offset:2px; z-index:11; }
+  .day:first-child .day-tip { left:0; translate:var(--tooltip-shift,0px) 0; }
+  .day:last-child .day-tip { left:auto; right:0; translate:var(--tooltip-shift,0px) 0; }
+  .history-axis-row { display:grid; grid-template-columns:minmax(120px,180px) minmax(0,1fr) 72px; gap:16px; padding:0 16px; }
+  .axis { grid-column:2; display:flex; justify-content:space-between; margin-top:6px; color:var(--muted); font-size:10px; }
+  .status-guide { margin-top:34px; }
+  .status-guide-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); overflow:hidden; border:1px solid var(--line); border-radius:12px; background:var(--panel); box-shadow:var(--shadow); }
+  .status-guide-item { min-width:0; padding:14px; border-right:1px solid var(--line); }
+  .status-guide-item:last-child { border-right:0; }
+  .status-guide-name { display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:12px; font-weight:750; }
+  .status-guide-dot { width:9px; height:9px; flex:none; border-radius:3px; box-shadow:0 0 8px currentColor; }
+  .status-guide-description { color:var(--muted); font-size:11px; line-height:1.45; }
+  .empty-card { padding:18px; color:var(--muted); }
+  .incident-log { overflow:hidden; border:1px solid var(--line); border-radius:12px; background:var(--panel); box-shadow:var(--shadow); }
+  .incident-group { display:grid; grid-template-columns:128px minmax(0,1fr); border-bottom:1px solid var(--line); }
+  .incident-group:last-child { border-bottom:0; }
+  .incident-date { padding:15px 16px; border-right:1px solid var(--line); background:var(--surface-soft); color:var(--muted); font:650 11px/1.45 ui-monospace,SFMono-Regular,monospace; letter-spacing:.035em; text-transform:uppercase; }
+  .incident-events { min-width:0; }
+  .incident-event { display:grid; grid-template-columns:10px minmax(0,1fr) auto; align-items:center; gap:12px; min-height:64px; padding:11px 15px; border-bottom:1px solid var(--line); }
+  .incident-event:last-child { border-bottom:0; }
+  .incident-marker { width:8px; height:8px; border:2px solid color-mix(in srgb,currentColor 70%,white); border-radius:50%; background:currentColor; box-shadow:0 0 0 3px color-mix(in srgb,currentColor 12%,transparent); }
+  .incident-name { margin-bottom:3px; font-weight:720; }
+  .incident-protocol { color:var(--text); font:750 13px ui-monospace,SFMono-Regular,monospace; text-transform:uppercase; }
+  .incident-label { font-size:12px; font-weight:650; }
+  .incident-time { color:var(--muted); font:12px/1.4 ui-monospace,SFMono-Regular,monospace; }
+  .incident-duration { color:var(--muted); font:650 11px ui-monospace,SFMono-Regular,monospace; white-space:nowrap; }
+  .incidents-empty { display:flex; align-items:center; gap:10px; padding:17px 18px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--muted); }
+  .incidents-empty-dot { width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 10px rgba(34,201,135,.6); }
+  .incident-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:34px 0 14px; }
+  .incident-heading h2 { margin:0; }
+  .incident-more { min-width:76px; min-height:40px; padding:8px 13px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--blue); cursor:pointer; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; touch-action:manipulation; }
+  .incident-more:hover { border-color:var(--blue); background:var(--surface-soft); }
+  .incident-modal { width:min(760px,calc(100% - 32px)); max-height:min(80vh,760px); padding:0; overflow:hidden; border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--text); box-shadow:0 28px 90px rgba(0,0,0,.35); }
+  .incident-modal::backdrop { background:rgba(2,6,12,.76); backdrop-filter:blur(3px); }
+  .incident-modal-head { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:64px; padding:12px 16px 12px 20px; border-bottom:1px solid var(--line); }
+  .incident-modal-title { margin:0; font-size:16px; }
+  .incident-modal-close { min-width:64px; min-height:44px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--text); cursor:pointer; font:700 12px/1 Inter,ui-sans-serif,system-ui,sans-serif; }
+  .incident-modal-close:hover { background:var(--surface-soft); }
+  .incident-modal-body { max-height:calc(min(80vh,760px) - 65px); overflow-y:auto; overscroll-behavior:contain; }
+  .incident-modal-body .incident-group { border-bottom:1px solid var(--line); }
+  .snapshot-warning { margin-bottom:18px; color:var(--yellow); }
+  .load-error { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .retry { min-height:44px; padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--text); cursor:pointer; font:700 13px/1.2 Inter,ui-sans-serif,system-ui,sans-serif; touch-action:manipulation; }
+  .retry:hover { border-color:var(--blue); background:var(--surface-soft); }
+  @media(max-width:980px){ .history-card,.history-axis-row{grid-template-columns:minmax(100px,150px) minmax(0,1fr) 65px}.bars{gap:1px} }
+  @media(max-width:820px){ .status-guide-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.status-guide-item{border-bottom:1px solid var(--line)}.status-guide-item:nth-child(2n){border-right:0}.status-guide-item:last-child{border-bottom:0} }
+  @media(max-width:640px){ html{scrollbar-gutter:auto} body{font-size:16px}.shell{width:min(100% - 20px,1280px);padding-top:18px}.top{grid-template-columns:1fr auto;gap:10px}.top #view-tabs{grid-column:1/-1;grid-row:2}.top-meta{display:contents}.top-meta .theme-toggle{grid-column:2;grid-row:1;justify-self:end}.updated{grid-column:1/-1;grid-row:3;justify-self:end}.cards{grid-template-columns:1fr}.history-heading,.history-list{width:100%;min-width:0}.history-range-control{width:100%;min-width:0;flex-wrap:wrap;gap:8px}.range-switch{width:100%;min-width:0}.range-option{min-width:0;width:100%}.history-card{width:100%;grid-template-columns:1fr auto;gap:8px 10px}.history-track{grid-column:1/-1;min-width:0}.history-axis-row{grid-template-columns:1fr}.history-axis-row .axis{grid-column:1}.bars{gap:1px;height:24px;padding:3px}.bars .day{min-width:0} }
+  @media(max-width:560px){ .incident-group{grid-template-columns:1fr}.incident-date{padding:10px 14px;border-right:0;border-bottom:1px solid var(--line)}.incident-event{grid-template-columns:10px minmax(0,1fr)}.incident-duration{grid-column:2}.incident-modal{width:calc(100% - 20px);max-height:calc(100dvh - 20px)}.incident-modal-body{max-height:calc(100dvh - 85px)} }
+  @media(prefers-reduced-motion:reduce){ *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}.day:hover,.probe-card:hover{transform:none} }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to status content</a>
+<main id="content" class="shell">
+  <header class="top"><h1 class="brand"><svg class="brand-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.25-6 4.5 12L16 12h5"/></svg><span class="brand-copy">ACME status</span></h1><nav id="view-tabs" aria-label="Status views"></nav><div class="top-meta"><span id="updated" class="updated">Loading...</span><button id="theme-toggle" class="theme-toggle" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g><path class="theme-moon" d="M20 15.2A8 8 0 0 1 8.8 4 8 8 0 1 0 20 15.2Z"/></svg></button></div></header>
+  <div id="snapshot-warning" class="empty-card snapshot-warning" role="status" hidden></div>
+  <div id="app"><div class="empty-card">Loading status data...</div></div>
+</main>
+<script>
+var SEVERITY = {"unavailable":{"rank":4,"tone":"red","label":"Unavailable","color":"#c2414b"},"disruption":{"rank":3,"tone":"orange","label":"Disruption","color":"#d96828"},"down":{"rank":3,"tone":"orange","label":"Disruption","color":"#d96828"},"degraded":{"rank":2,"tone":"yellow","label":"Degraded","color":"#9a6b05"},"operational":{"rank":1,"tone":"green","label":"Operational","color":"#24845b"}};
+var NO_SEVERITY = {"rank":0,"tone":"none","label":"No data","color":"#2a3547"};
+
+function el(tag, props, children) {
+  var node = document.createElement(tag);
+  if (props) {
+    var keys = Object.keys(props);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var v = props[k];
+      if (k === "className") node.className = v;
+      else if (k === "style") Object.keys(v).forEach(function (property) {
+        if (property.indexOf("--") === 0) node.style.setProperty(property, v[property]);
+        else node.style[property] = v[property];
+      });
+      else node.setAttribute(k, v);
+    }
+  }
+  (children || []).forEach(function (child) {
+    node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+  });
+  return node;
+}
+
+var SERVICE_LABELS = {
+  mqtt: "transport mqtt",
+  coap: "transport coap",
+  http: "transport http",
+  https: "transport https",
+  imqtt: "integration mqtt",
+  icoap: "integration coap",
+  ihttp: "integration http",
+  ws: "websocket",
+};
+
+function serviceLabel(name, source) {
+  var normalized = String(name).replace(/^tb[-_]/i, "").replace(/[-_]+/g, " ").trim();
+  var label = source === "probe" ? SERVICE_LABELS[normalized.toLowerCase()] || normalized : normalized;
+  return label.replace(/^(.+)\s+(transport|integration)$/i, "$2 $1");
+}
+
+function severityOf(status) {
+  return Object.prototype.hasOwnProperty.call(SEVERITY, status) ? SEVERITY[status] : NO_SEVERITY;
+}
+
+function statusTone(status, source) {
+  var key = severityOf(status).tone;
+  return { color: "var(--" + key + ")", background: "var(--" + key + "-bg)" };
+}
+
+function chartColor(status) {
+  return "var(--chart-" + severityOf(status).tone + ")";
+}
+
+function statusLabel(status) {
+  return severityOf(status).label;
+}
+
+// tags.endpoint is usually a bare "host:port", but some checks report a full
+// URL ("coap://1.2.3.4:5683/", "https://acme.example:443/api/..."). Strip any
+// scheme and path/query/fragment before splitting host from port, so an IP
+// address behind a scheme+path still gets recognized as an IP and not a
+// mis-parsed "host".
+function parseEndpoint(endpoint) {
+  var str = String(endpoint).trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").split(/[/?#]/)[0];
+  var match = /^(.*):(\d+)$/.exec(str);
+  return match ? { host: match[1], port: Number(match[2]) } : { host: str, port: null };
+}
+
+function endpointPort(endpoint) {
+  return parseEndpoint(endpoint).port;
+}
+
+function endpointHost(endpoint) {
+  return parseEndpoint(endpoint).host;
+}
+
+function isIpHost(host) {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+}
+
+var TLS_PORTS = { 443: true, 8883: true, 5684: true };
+var ENDPOINT_CATEGORY_ORDER = ["IP", "DNS", "DNS+TLS"];
+
+// Endpoints are grouped by how they're reached, not by port rank: "IP" (a
+// raw address - DNS is never involved), "DNS" (a domain name on a plain
+// port) or "DNS+TLS" (a domain name on a TLS-terminated port). A check can
+// have several endpoints in the same group (e.g. two different domains both
+// on :1883 during a cluster rename, or several IPs) - those share one label
+// and list their statuses together instead of repeating the label. A
+// single-endpoint check gets no label at all.
+function groupEndpoints(endpoints) {
+  var byCategory = {};
+  endpoints.forEach(function (e) {
+    var category = isIpHost(endpointHost(e.endpoint)) ? "IP" : TLS_PORTS[endpointPort(e.endpoint)] ? "DNS+TLS" : "DNS";
+    (byCategory[category] = byCategory[category] || []).push(e);
+  });
+  var categories = ENDPOINT_CATEGORY_ORDER.filter(function (category) { return byCategory[category]; });
+  var showRole = categories.length > 1;
+  return categories.map(function (category) {
+    return {
+      category: category,
+      role: showRole ? category : null,
+      endpoints: byCategory[category].sort(function (a, b) { return (endpointPort(a.endpoint) || 0) - (endpointPort(b.endpoint) || 0); }),
+    };
+  });
+}
+
+function endpointStatusText(e) {
+  var stale = e.isReporting === false;
+  return stale ? "NO DATA" : (e.isSuccess ? "UP" : "DOWN") + (e.latencyMs != null ? " " + Math.round(e.latencyMs) + " ms" : "");
+}
+
+// A failing member takes priority. A group with no reporting members has no data.
+function groupSeverity(members) {
+  if (members.some(function (e) { return e.isReporting !== false && !e.isSuccess; })) return "down";
+  if (members.every(function (e) { return e.isReporting === false; })) return "none";
+  return "up";
+}
+
+function severityColor(severity) {
+  return severity === "down" ? "var(--red)" : severity === "none" ? "var(--none)" : "var(--green)";
+}
+
+function severityBackground(severity) {
+  return severity === "down" ? "var(--red-bg)" : severity === "none" ? "var(--none-bg)" : "var(--green-bg)";
+}
+
+// A pill shows exactly one endpoint's own status text (incl. latency) - that
+// number is only meaningful for a single target. Once a group has more than
+// one member the pill instead states the shared verdict plus a count, and
+// the tooltip (built from the same members) is where each individual
+// endpoint's own latency lives.
+// The pill states the verdict only (no latency - that's what the tooltip is
+// for), so it stays a stable, glanceable badge instead of a number that
+// jitters every refresh.
+function pillLabel(group) {
+  var parts = group.role ? [group.role] : [];
+  var severity = groupSeverity(group.endpoints);
+  var word = severity === "down" ? "DOWN" : severity === "none" ? "NO DATA" : "UP";
+  var total = group.endpoints.length;
+  var matching = group.endpoints.filter(function (e) {
+    return severity === "down" ? e.isReporting !== false && !e.isSuccess : severity === "up" ? e.isReporting !== false && e.isSuccess : true;
+  }).length;
+  parts.push(total > 1 ? word + (matching === total ? " ×" + total : " " + matching + "/" + total) : word);
+  return parts.join(" · ");
+}
+
+function keepTooltipInViewport(trigger, tooltip) {
+  function adjustPosition() {
+    var viewportWidth = document.documentElement.clientWidth || innerWidth;
+    tooltip.style.setProperty("--tooltip-shift", "0px");
+    tooltip.style.maxWidth = Math.max(0, viewportWidth - 24) + "px";
+    tooltip.style.visibility = "visible";
+    var rect = tooltip.getBoundingClientRect();
+      var shift = 0;
+      if (rect.right > viewportWidth - 8) shift -= rect.right - (viewportWidth - 8);
+      if (rect.left + shift < 8) shift += 8 - (rect.left + shift);
+      tooltip.style.setProperty("--tooltip-shift", Math.round(shift) + "px");
+  }
+  function adjust() {
+    requestAnimationFrame(adjustPosition);
+  }
+  trigger.addEventListener("pointerenter", adjust);
+  trigger.addEventListener("focus", adjust);
+  trigger.addEventListener("pointerleave", function () {
+    if (document.activeElement === trigger) return;
+    tooltip.style.removeProperty("--tooltip-shift");
+    tooltip.style.removeProperty("visibility");
+  });
+  trigger.addEventListener("blur", function () { tooltip.style.removeProperty("--tooltip-shift"); tooltip.style.removeProperty("visibility"); });
+}
+
+// Each pill is its own focusable status badge (not a text sentence) carrying
+// a breakdown tooltip - mirrors the day-tip pattern used for history bars:
+// an element with its own aria-label for screen readers, plus a hidden child
+// tooltip shown on hover/focus for sighted mouse and keyboard users alike.
+function appendEndpointSummary(card, check, endpoints) {
+  var summary = el("div", { className: "endpoint-summary" });
+  if (endpoints.length === 0) {
+    summary.appendChild(el("span", { className: "endpoint-empty" }, ["No endpoints reporting"]));
+    card.appendChild(summary);
+    return;
+  }
+  groupEndpoints(endpoints).forEach(function (group) {
+    var severity = groupSeverity(group.endpoints);
+    var breakdown = group.endpoints.map(function (e) { return e.endpoint + " " + endpointStatusText(e); });
+    var tip = el("span", { className: "endpoint-tip", "aria-hidden": "true" },
+      breakdown.map(function (line) { return el("div", null, [line]); }));
+    var ariaLabel = (group.role ? group.role + ": " : "") + breakdown.join("; ");
+    var pill = el("span", {
+      className: "endpoint-pill", tabIndex: "0", "aria-label": ariaLabel,
+      style: { color: severityColor(severity), background: severityBackground(severity) },
+      "data-focus-key": JSON.stringify(["endpoint", check, group.category]),
+    }, [
+      el("span", { className: "endpoint-pill-dot", "aria-hidden": "true" }),
+      el("span", { className: "endpoint-pill-label" }, [pillLabel(group)]),
+      tip,
+    ]);
+    keepTooltipInViewport(pill, tip);
+    summary.appendChild(pill);
+  });
+  card.appendChild(summary);
+}
+
+function renderProbesCurrent(rows) {
+  var section = el("section", null, [el("h2", null, ["Endpoint health"])]);
+  var cards = el("div", { className: "adaptive-cards" });
+  rows.forEach(function (r) {
+    var head = el("div", { className: "probe-head" }, [
+      el("span", { className: "protocol" }, [serviceLabel(r.check, "probe")]),
+    ]);
+    appendEndpointSummary(head, r.check, r.endpoints);
+    cards.appendChild(el("div", { className: "probe-card probe-card--row" }, [head]));
+  });
+  section.appendChild(cards);
+  return section;
+}
+
+function renderComponentsCurrent(components) {
+  var section = el("section", null, [el("h2", null, ["Component health"])]);
+  var cards = el("div", { className: "adaptive-cards" });
+  components.forEach(function (component) {
+    var hasData = component.isReporting;
+    var status = !hasData ? "no_data" : component.currentStatus || component.status || (component.isOperational ? "operational" : "down");
+    var tone = statusTone(status, "component");
+    var label = statusLabel(status);
+    cards.appendChild(el("div", { className: "probe-card probe-card--row probe-card--accent", style: { borderLeftColor: tone.color } }, [
+      el("div", { className: "probe-head" }, [
+        el("span", { className: "protocol" }, [serviceLabel(component.component, "component")]),
+        el("span", { className: "state", style: tone }, [label]),
+      ]),
+    ]));
+  });
+  section.appendChild(cards);
+  return section;
+}
+
+function createHistoryRangeState() {
+  var allowed = [30, 60, 90];
+  var stored = null;
+  try { stored = Number(localStorage.getItem("status-history-range")); } catch (e) {}
+  var state = { value: allowed.indexOf(stored) >= 0 ? stored : 30, listeners: [] };
+  state.set = function (value) {
+    if (allowed.indexOf(value) < 0) return;
+    state.value = value;
+    try { localStorage.setItem("status-history-range", String(value)); } catch (e) {}
+    state.listeners.forEach(function (listener) { listener(value); });
+  };
+  return state;
+}
+
+function renderHistoryRangeControl(state) {
+  var ranges = [30, 60, 90];
+  var rangeSwitch = el("div", { className: "range-switch", role: "radiogroup", "aria-label": "History window" });
+  rangeSwitch.appendChild(el("span", { className: "range-indicator", "aria-hidden": "true" }));
+  var resolution = el("span", { className: "history-toolbar-meta", "aria-live": "polite" });
+  var rangeButtons = ranges.map(function (days) {
+    var button = el("button", {
+      className: "range-option", type: "button", role: "radio", "aria-checked": "false",
+      "aria-label": days + " days", tabIndex: "-1", "data-focus-key": "range-" + days,
+    }, [days + " days"]);
+    rangeSwitch.appendChild(button);
+    button.addEventListener("click", function () { state.set(days); });
+    button.addEventListener("keydown", function (event) {
+      var index = ranges.indexOf(days);
+      var target = ["ArrowRight", "ArrowDown"].includes(event.key) ? (index + 1) % ranges.length
+        : ["ArrowLeft", "ArrowUp"].includes(event.key) ? (index + ranges.length - 1) % ranges.length
+        : event.key === "Home" ? 0 : event.key === "End" ? ranges.length - 1 : -1;
+      if (target < 0 || target >= ranges.length) return;
+      event.preventDefault();
+      state.set(ranges[target]);
+      rangeButtons[target].focus();
+    });
+    return button;
+  });
+  function syncControl(rangeDays) {
+    rangeSwitch.setAttribute("data-range", String(rangeDays));
+    rangeButtons.forEach(function (button, index) {
+      var selected = ranges[index] === rangeDays;
+      button.setAttribute("aria-checked", String(selected));
+      button.tabIndex = selected ? 0 : -1;
+    });
+    var hours = INTERVAL_HOURS[rangeDays];
+    resolution.textContent = hours === 24 ? "Daily intervals" : hours + "-hour intervals";
+  }
+  state.listeners.push(syncControl);
+  syncControl(state.value);
+  return el("div", { className: "history-range-control" }, [resolution, rangeSwitch]);
+}
+
+var INTERVAL_HOURS = { 30: 6, 60: 12, 90: 24 };
+
+function pointsForRange(item, rangeDays) {
+  var targetHours = INTERVAL_HOURS[rangeDays];
+  var source = [];
+  var coveredHours = 0;
+  for (var i = item.timeline90.length - 1; i >= 0 && coveredHours < rangeDays * 24; i--) {
+    source.unshift(item.timeline90[i]);
+    coveredHours += Number(item.timeline90[i].periodHours) || 6;
+  }
+  var result = [];
+  var aggregate = null;
+
+  function finish() {
+    if (!aggregate) return;
+    aggregate.successPercentage = aggregate.sampleCount ? aggregate.successTotal / aggregate.sampleCount : null;
+    if (!aggregate.sampleCount) aggregate.status = "no_data";
+    result.push(aggregate);
+    aggregate = null;
+  }
+
+  source.forEach(function (point) {
+    var pointHours = Number(point.periodHours) || 6;
+    if (aggregate && aggregate.periodHours + pointHours > targetHours) finish();
+    if (!aggregate) aggregate = {
+      timestamp: point.timestamp, periodHours: 0, status: "no_data",
+      sampleCount: 0, successTotal: 0, successPercentage: null,
+    };
+    aggregate.periodHours += pointHours;
+    if (point.successPercentage != null) {
+      var count = Number(point.sampleCount) || 0;
+      aggregate.sampleCount += count;
+      aggregate.successTotal += point.successTotal == null ? point.successPercentage * count : Number(point.successTotal);
+      if (severityOf(point.status).rank > severityOf(aggregate.status).rank) aggregate.status = point.status;
+    }
+    if (aggregate.periodHours >= targetHours) finish();
+  });
+  finish();
+  return result;
+}
+
+function renderAvailability(items, title, rangeState) {
+  var section = el("section", { className: "availability-section" });
+  section.appendChild(el("div", { className: "history-heading" }, [el("h2", null, [title]), renderHistoryRangeControl(rangeState)]));
+  var list = el("div", { className: "history-list" });
+  var rows = [];
+
+  function renderRange(row, rangeDays) {
+    var p = row.item;
+    var hours = INTERVAL_HOURS[rangeDays];
+    var visiblePoints = pointsForRange(p, rangeDays);
+    var observedPoints = visiblePoints.filter(function (point) { return point.successPercentage != null; });
+    var sampleCount = observedPoints.reduce(function (sum, point) { return sum + (Number(point.sampleCount) || 1); }, 0);
+    var successTotal = observedPoints.reduce(function (sum, point) {
+      var weight = Number(point.sampleCount) || 1;
+      return sum + (point.successTotal == null ? point.successPercentage * weight : Number(point.successTotal));
+    }, 0);
+    var uptimePct = sampleCount
+      ? successTotal / sampleCount
+      : null;
+    var intervalLabel = hours === 24 ? "daily" : hours + "-hour";
+    var summary = p.protocol + " availability over the last " + rangeDays + " days in " + intervalLabel + " intervals: " + (uptimePct == null ? "no aggregate data" : uptimePct.toFixed(2) + " percent");
+    row.bars.setAttribute("aria-label", summary);
+    row.bars.textContent = "";
+    row.uptime.textContent = uptimePct == null ? "—" : uptimePct.toFixed(2) + "%";
+    var uptimeTone = statusTone(uptimePct == null ? "no_data" : uptimePct >= 100 ? "operational" : uptimePct <= 0 ? "down" : "degraded", p.source);
+    row.uptime.style.color = uptimeTone.color;
+    row.uptime.style.background = uptimeTone.background;
+    var dayNodes = [];
+    visiblePoints.forEach(function (point, index) {
+      var label = statusLabel(point.status);
+      var status = point.successPercentage == null ? "No data" : point.successPercentage.toFixed(2) + "%";
+      var pointHours = Number(point.periodHours) || hours;
+      var period = point.date || point.timestamp.slice(0, 16).replace("T", " ") + " UTC · " + pointHours + "h";
+      var description = period + " · " + label + " · " + status;
+      var tooltip = el("span", { className: "day-tip", "aria-hidden": "true" }, [description]);
+      var dayNode = el("span", {
+        className: "day", tabIndex: index === visiblePoints.length - 1 ? "0" : "-1",
+        "aria-label": description, style: { background: chartColor(point.status) },
+        "data-focus-key": JSON.stringify(["history", p.key, point.timestamp || point.date]),
+      }, [tooltip]);
+      keepTooltipInViewport(dayNode, tooltip);
+      dayNode.addEventListener("keydown", function (event) {
+        var target = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1 : event.key === "Home" ? 0 : event.key === "End" ? dayNodes.length - 1 : -1;
+        if (target < 0 || target >= dayNodes.length) return;
+        event.preventDefault();
+        dayNodes.forEach(function (node) { node.tabIndex = -1; });
+        dayNodes[target].tabIndex = 0;
+        dayNodes[target].focus();
+      });
+      dayNodes.push(dayNode);
+      row.bars.appendChild(dayNode);
+    });
+  }
+
+  items.forEach(function (p) {
+    var bars = el("div", { className: "bars", role: "group", "data-history-key": p.key });
+    var uptime = el("span", { className: "uptime" });
+    var card = el("article", { className: "history-card" }, [
+      el("span", { className: "protocol" }, [p.protocol]),
+      el("div", { className: "history-track" }, [bars]),
+      uptime,
+    ]);
+    rows.push({ item: p, bars: bars, uptime: uptime });
+    list.appendChild(card);
+  });
+  section.appendChild(list);
+  var axisStart = el("span");
+  section.appendChild(el("div", { className: "history-axis-row", "aria-hidden": "true" }, [
+    el("div", { className: "axis" }, [axisStart, el("span", null, ["Today"])]),
+  ]));
+
+  // Endpoints and Components share one rangeState so the 30/60/90-day
+  // selection stays in sync across tabs. Rebuilding the day-bar DOM for the
+  // currently-hidden tab on every range change is wasted work, so a change
+  // made while hidden is deferred and applied once the panel is shown again
+  // (refreshHistoryRange, called from activate()).
+  var pendingRangeDays = null;
+
+  function setRange(rangeDays) {
+    var panel = section.closest(".tab-panel");
+    if (panel && panel.hidden) {
+      pendingRangeDays = rangeDays;
+      return;
+    }
+    pendingRangeDays = null;
+    axisStart.textContent = rangeDays + " days ago";
+    rows.forEach(function (row) { renderRange(row, rangeDays); });
+  }
+
+  section.refreshHistoryRange = function () {
+    if (pendingRangeDays !== null) setRange(pendingRangeDays);
+  };
+
+  rangeState.listeners.push(setRange);
+  setRange(rangeState.value);
+  return section;
+}
+
+function renderIncidents(incidents, source, keepDialog) {
+  var section = el("section");
+  var heading = el("div", { className: "incident-heading" }, [el("h2", null, ["Recent incidents"])]);
+  section.appendChild(heading);
+  var sorted = incidents.slice().sort(function (a, b) { return b.startTs - a.startTs; });
+  if (sorted.length === 0) {
+    section.appendChild(el("div", { className: "incidents-empty" }, [
+      el("span", { className: "incidents-empty-dot" }),
+      el("span", null, ["No incidents in the last 90 days"]),
+    ]));
+  }
+  var timeFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  var dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+  function incidentEvent(inc) {
+    var durationMs = Math.max(0, inc.endTs - inc.startTs);
+    var duration = durationMs < 60000 ? "<1m" : durationMs < 3600000 ? Math.round(durationMs / 60000) + "m" : (durationMs / 3600000).toFixed(1).replace(".0", "") + "h";
+    var time = timeFormat.format(new Date(inc.startTs));
+    if (durationMs >= 1000) time += " — " + timeFormat.format(new Date(inc.endTs));
+    var tone = statusTone(inc.severity, inc.source);
+    return el("div", { className: "incident-event" }, [
+      el("span", { className: "incident-marker", "aria-hidden": "true", style: { color: tone.color } }),
+      el("div", null, [
+        el("div", { className: "incident-name" }, [
+          el("span", { className: "incident-protocol" }, [serviceLabel(inc.check, inc.source)]),
+          el("span", { className: "incident-label", style: { color: tone.color } }, [" · " + statusLabel(inc.severity)]),
+        ]),
+        el("div", { className: "incident-time" }, [time]),
+      ]),
+      el("span", { className: "incident-duration" }, [duration]),
+    ]);
+  }
+  function appendGrouped(container, items) {
+    var previousDay = null;
+    var events = null;
+    items.forEach(function (inc) {
+      var day = dayFormat.format(new Date(inc.startTs));
+      if (day !== previousDay) {
+        events = el("div", { className: "incident-events" });
+        container.appendChild(el("article", { className: "incident-group" }, [
+          el("div", { className: "incident-date" }, [day]), events,
+        ]));
+      }
+      events.appendChild(incidentEvent(inc));
+      previousDay = day;
+    });
+  }
+  if (sorted.length) {
+    var list = el("div", { className: "incident-log" });
+    appendGrouped(list, sorted.slice(0, 3));
+    section.appendChild(list);
+  }
+  if (sorted.length > 3 || keepDialog) {
+    var modalTitleId = "older-incidents-title-" + source;
+    var modal = el("dialog", { className: "incident-modal", "aria-labelledby": modalTitleId });
+    var close = el("button", { className: "incident-modal-close", type: "button", autofocus: "" }, ["Close"]);
+    var modalBody = el("div", { className: "incident-modal-body", tabIndex: "0", "aria-label": "Incident list" });
+    function fillModal() {
+      modalBody.textContent = "";
+      if (sorted.length) appendGrouped(modalBody, sorted);
+      else modalBody.appendChild(el("p", { className: "empty-card" }, ["No incidents in the last 90 days"]));
+    }
+    if (keepDialog) fillModal();
+    modal.appendChild(el("div", { className: "incident-modal-head" }, [
+      el("h3", { className: "incident-modal-title", id: modalTitleId }, ["Incident history"]), close,
+    ]));
+    modal.appendChild(modalBody);
+    var open = el("button", { className: "incident-more", type: "button", "aria-haspopup": "dialog", "data-focus-key": "incident-history" }, ["History"]);
+    open.addEventListener("click", function () { fillModal(); modal.showModal(); });
+    close.addEventListener("click", function () { modal.close(); });
+    modal.addEventListener("click", function (event) { if (event.target === modal) modal.close(); });
+    heading.appendChild(open);
+    section.appendChild(modal);
+  }
+  return section;
+}
+
+function renderStatusGuide() {
+  var statuses = [
+    ["operational", "All endpoints are healthy, or all component replicas are ready."],
+    ["degraded", "Some endpoints are failing, or only part of the component replicas are ready."],
+    ["disruption", "Complete outage lasting no more than 2 minutes."],
+    ["unavailable", "Complete outage lasting more than 2 minutes."],
+    ["no_data", "No telemetry is available for the monitored period."],
+  ];
+  var grid = el("div", { className: "status-guide-grid" });
+  statuses.forEach(function (status) {
+    var tone = statusTone(status[0]);
+    grid.appendChild(el("div", { className: "status-guide-item" }, [
+      el("div", { className: "status-guide-name", style: { color: tone.color } }, [
+        el("span", { className: "status-guide-dot", "aria-hidden": "true", style: { background: tone.color } }), statusLabel(status[0]),
+      ]),
+      el("div", { className: "status-guide-description" }, [status[1]]),
+    ]));
+  });
+  // No visible heading - it sits directly under each tab's Availability
+  // table, where the chips are self-explanatory; still labeled for
+  // assistive tech via aria-label since there's no visible heading to
+  // aria-labelledby.
+  return el("section", { className: "status-guide", "aria-label": "Status guide" }, [grid]);
+}
+
+var CARD_GRID_GAP = 14; // must match .adaptive-cards's own gap:14px
+// Card layout is driven by estimated text widths (px per character at the
+// page's font sizes) rather than measured ones, so sorting and column choice
+// stay stable across fonts. Penalties rank column counts: an orphaned last
+// card is far worse than an unbalanced last row.
+var NAME_CHAR_PX = 7.2;
+var STATE_CHAR_PX = 6.2;
+var PILL_CHAR_PX = 5.8;
+var PILL_CHROME_PX = 18;
+var CARD_CHROME_PX = 54;
+var PREFERRED_CARD_WIDTH_PX = 180;
+var ORPHAN_PENALTY = 10000;
+var SINGLE_COLUMN_PENALTY = 1000;
+var BALANCE_PENALTY = 10;
+
+// Choose a balanced number of columns instead of blindly using every column
+// that can fit. This prevents a single orphaned card on the last row while
+// keeping cards equal-width and full-row aligned.
+function chooseColumnCount(itemCount, maxColumns) {
+  if (itemCount <= 1) return 1;
+  var bestColumns = 1;
+  var bestScore = Infinity;
+  for (var columns = 1; columns <= Math.min(itemCount, maxColumns); columns += 1) {
+    var remainder = itemCount % columns;
+    var rows = Math.ceil(itemCount / columns);
+    // A one-card last row is always worse than an extra balanced row. Among
+    // the remaining options, prefer rows with similar card counts and fewer
+    // total rows. This gives 5 -> 3+2 and 7 -> 4+3 whenever they fit.
+    var lastRow = remainder === 0 ? columns : remainder;
+    var balancePenalty = rows === 1 ? 0 : Math.abs(columns - lastRow);
+    var orphanPenalty = remainder === 1 && rows > 1 ? ORPHAN_PENALTY : 0;
+    var singleColumnPenalty = columns === 1 && maxColumns > 1 ? SINGLE_COLUMN_PENALTY : 0;
+    var score = orphanPenalty + singleColumnPenalty + balancePenalty * BALANCE_PENALTY + rows;
+    if (score < bestScore || (score === bestScore && columns > bestColumns)) {
+      bestColumns = columns;
+      bestScore = score;
+    }
+  }
+  return bestColumns;
+}
+
+// Measure the rendered cards once they are visible, choose a balanced number
+// of equal-width columns, and apply an explicit grid. This keeps short and
+// long labels aligned without letting one content-heavy card force an orphan
+// on the trailing row.
+function equalizeCardWidths(panel) {
+  panel.querySelectorAll(".adaptive-cards").forEach(function (group) {
+    var cards = Array.from(group.querySelectorAll(".probe-card--row"));
+    if (!cards.length) return;
+    var available = group.getBoundingClientRect().width;
+    if (!available) return;
+    function contentWidth(card) {
+      var name = card.querySelector(".protocol")?.textContent?.trim() ?? "";
+      var state = card.querySelector(".state")?.textContent?.trim() ?? "";
+      var pills = Array.from(card.querySelectorAll(".endpoint-pill"));
+      var pillWidth = pills.reduce(function (total, pill) { return total + pill.querySelector(".endpoint-pill-label").textContent.length * PILL_CHAR_PX + PILL_CHROME_PX; }, 0);
+      return name.length * NAME_CHAR_PX + state.length * STATE_CHAR_PX + pillWidth + CARD_CHROME_PX;
+    }
+    // Compact cards go into the larger row; content-heavy cards share the
+    // shorter row so the visual density stays balanced.
+    cards.sort(function (a, b) { return contentWidth(a) - contentWidth(b); });
+    var focused = document.activeElement;
+    cards.forEach(function (card, index) {
+      if (group.children[index] !== card) group.insertBefore(card, group.children[index]);
+    });
+    if (group.contains(focused) && document.activeElement !== focused) focused.focus({ preventScroll: true });
+    // Use a stable target rather than the natural flex width of one card.
+    // Long labels may otherwise make every card measure as container-wide and
+    // collapse the whole group to one column before the grid is applied.
+    // A card needs room for its own content; badges wrap once even one column is too narrow.
+    var widest = cards.reduce(function (max, card) { return Math.max(max, contentWidth(card)); }, 0);
+    var columnWidth = Math.min(available, Math.max(PREFERRED_CARD_WIDTH_PX, widest));
+    var maxColumns = Math.max(1, Math.floor((available + CARD_GRID_GAP) / (columnWidth + CARD_GRID_GAP)));
+    var columns = chooseColumnCount(cards.length, maxColumns);
+    var remainder = cards.length % columns;
+    // Use a track count divisible by both row sizes so each span is an integer.
+    var tracks = columns * (remainder || 1);
+    group.style.gridTemplateColumns = "repeat(" + tracks + ",minmax(0,1fr))";
+    cards.forEach(function (card, index) {
+      var cardsInRow = remainder && index >= cards.length - remainder ? remainder : columns;
+      card.style.gridColumn = "span " + tracks / cardsInRow;
+    });
+  });
+}
+
+function scheduleEqualizeCardWidths(panel) {
+  requestAnimationFrame(equalizeCardWidths.bind(null, panel));
+}
+
+function renderTabs(data, probeRows, protocols, dialogPanelId) {
+  var tabList = el("div", { className: "tabs", role: "tablist", "aria-label": "Status sections" });
+  var rangeState = createHistoryRangeState();
+  var indicator = el("div", { className: "tab-indicator", "aria-hidden": "true" });
+  var probesTab = el("button", { className: "tab", type: "button", role: "tab", id: "tab-endpoints", "aria-controls": "panel-endpoints" }, ["Endpoints"]);
+  var componentsTab = el("button", { className: "tab", type: "button", role: "tab", id: "tab-components", "aria-controls": "panel-components" }, ["Components"]);
+  var tabs = [probesTab, componentsTab];
+  tabList.appendChild(indicator);
+  tabList.appendChild(probesTab);
+  tabList.appendChild(componentsTab);
+
+  var probesPanel = el("div", { className: "tab-panel", role: "tabpanel", id: "panel-endpoints", "aria-labelledby": "tab-endpoints" }, [
+    renderProbesCurrent(probeRows),
+    renderAvailability(protocols.map(function (protocol) { return {
+      key: protocol.protocol, protocol: serviceLabel(protocol.protocol, "probe"), source: "probe", overallUptimePct: protocol.overallUptimePct,
+      timeline90: protocol.timeline90,
+    }; }), "Endpoint availability", rangeState),
+    renderStatusGuide(),
+    renderIncidents(data.incidents.filter(function (incident) { return incident.source === "probe"; }), "probe", dialogPanelId === "panel-endpoints"),
+  ]);
+  var componentHistory = data.components.map(function (component) { return {
+    key: component.component, protocol: serviceLabel(component.component, "component"), source: "component", overallUptimePct: component.availabilityPct,
+    timeline90: component.timeline90,
+  }; });
+  var componentsPanel = el("div", { className: "tab-panel", role: "tabpanel", id: "panel-components", "aria-labelledby": "tab-components" }, [
+    renderComponentsCurrent(data.components),
+    renderAvailability(componentHistory, "Component availability", rangeState),
+    renderStatusGuide(),
+    renderIncidents(data.incidents.filter(function (incident) { return incident.source === "component"; }), "component", dialogPanelId === "panel-components"),
+  ]);
+  var panelMotions = [];
+
+  // Crossfades the two panels past each other instead of an instant swap -
+  // both stay laid out (see the [hidden]/grid-stack comment above) for the
+  // duration so they visually overlap mid-transition, and only the outgoing
+  // one goes back to hidden=true once its fade-out actually finishes (fill:
+  // "forwards" holds it invisible in the meantime, so it never flashes back
+  // to opaque before that). Direction mirrors tab order - Components slides
+  // in from the right, Endpoints from the left - so it reads as sliding
+  // along the tab strip rather than a generic dissolve.
+  function swapPanels(showPanel, hidePanel) {
+    panelMotions.forEach(function (motion) { motion.cancel(); });
+    panelMotions = [];
+    if (!showPanel.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      showPanel.hidden = false;
+      hidePanel.hidden = true;
+      scheduleEqualizeCardWidths(showPanel);
+      return;
+    }
+    showPanel.style.willChange = hidePanel.style.willChange = "opacity, filter";
+    showPanel.hidden = false;
+    hidePanel.hidden = false;
+    scheduleEqualizeCardWidths(showPanel);
+    var hideMotion = hidePanel.animate([
+      { opacity: 1, filter: "blur(0px)" },
+      { opacity: 0, filter: "blur(3px)" },
+    ], { duration: 200, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards" });
+    hideMotion.onfinish = function () {
+      hidePanel.hidden = true;
+      // fill: "forwards" keeps holding the last keyframe's filter applied
+      // indefinitely - even on a now-invisible (visibility:hidden) element,
+      // a lingering blur() would still cost a repaint if left in place, so
+      // it has to be explicitly cleared. Cancelling a finished animation is
+      // valid and just drops its effect, reverting to the base CSS values.
+      hideMotion.cancel();
+      hidePanel.style.willChange = "";
+    };
+    var showMotion = showPanel.animate([
+      { opacity: 0, filter: "blur(3px)" },
+      { opacity: 1, filter: "blur(0px)" },
+    ], { duration: 260, easing: "cubic-bezier(.22,1,.36,1)" });
+    showMotion.onfinish = function () { showPanel.style.willChange = ""; };
+    panelMotions = [hideMotion, showMotion];
+  }
+
+  function refreshPendingRange(panel) {
+    var section = panel.querySelector(".availability-section");
+    if (section && section.refreshHistoryRange) section.refreshHistoryRange();
+  }
+
+  function activate(name, moveFocus, animate) {
+    var componentsActive = name === "components";
+    var activeTab = componentsActive ? componentsTab : probesTab;
+    var activePanel = componentsActive ? componentsPanel : probesPanel;
+    var stateChanged = activeTab.getAttribute("aria-selected") !== "true";
+    tabList.dataset.active = componentsActive ? "components" : "endpoints";
+    probesTab.setAttribute("aria-selected", String(!componentsActive));
+    componentsTab.setAttribute("aria-selected", String(componentsActive));
+    probesTab.tabIndex = componentsActive ? -1 : 0;
+    componentsTab.tabIndex = componentsActive ? 0 : -1;
+    if (animate && stateChanged) {
+      swapPanels(activePanel, componentsActive ? probesPanel : componentsPanel);
+    } else {
+      probesPanel.hidden = componentsActive;
+      componentsPanel.hidden = !componentsActive;
+      scheduleEqualizeCardWidths(activePanel);
+    }
+    refreshPendingRange(activePanel);
+    if (moveFocus) activeTab.focus();
+  }
+
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener("click", function () {
+      var name = index === 0 ? "endpoints" : "components";
+      history.replaceState(null, "", "#" + name);
+      activate(name, false, true);
+    });
+    tab.addEventListener("keydown", function (event) {
+      var next = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+      if (!next) return;
+      event.preventDefault();
+      var target = tabs[(index + next + tabs.length) % tabs.length];
+      target.click();
+      target.focus();
+    });
+  });
+  var initialName = location.hash === "#components" ? "components" : "endpoints";
+  activate(initialName, false, false);
+  window.onhashchange = function () { activate(location.hash === "#components" ? "components" : "endpoints", false, true); };
+  var panels = el("div", { className: "tab-panels" }, [probesPanel, componentsPanel]);
+  return [tabList, panels];
+}
+
+function restorePanelFocus(panel, key, historyKey) {
+  var focus = Array.from(panel.querySelectorAll("[data-focus-key]")).find(function (node) {
+    return node.dataset.focusKey === key;
+  });
+  if (!focus && historyKey) {
+    var bars = Array.from(panel.querySelectorAll(".bars")).find(function (row) {
+      return row.dataset.historyKey === historyKey;
+    });
+    if (bars) focus = bars.querySelector(".day[tabindex='0']");
+  }
+  if (focus && focus.matches(".day")) {
+    focus.parentElement.querySelector(".day[tabindex='0']").tabIndex = -1;
+    focus.tabIndex = 0;
+  }
+  (focus || document.getElementById(panel.getAttribute("aria-labelledby"))).focus({ preventScroll: true });
+}
+
+function render(data) {
+  var app = document.getElementById("app");
+  var active = document.activeElement;
+  var focusedTabId = active.matches(".tab") ? active.id : null;
+  var focusedPanel = active.closest(".tab-panel");
+  var focusKey = active.dataset.focusKey;
+  var historyRow = active.closest(".bars");
+  var dialog = app.querySelector(".incident-modal[open]");
+  var dialogPanelId = dialog ? dialog.closest(".tab-panel").id : null;
+  var dialogScroll = dialog ? dialog.querySelector(".incident-modal-body").scrollTop : 0;
+  var protocols = Object.values(data.protocols);
+  var probeRows = protocols.map(function (p) { return { check: p.protocol, endpoints: p.latestEndpoints }; });
+  var views = renderTabs(data, probeRows, protocols, dialogPanelId);
+  document.getElementById("view-tabs").replaceChildren(views[0]);
+  if (dialog) dialog.close();
+  app.replaceChildren(views[1]);
+
+  if (dialogPanelId) {
+    var panel = document.getElementById(dialogPanelId);
+    var opener = panel.querySelector(".incident-more");
+    var nextDialog = panel.querySelector(".incident-modal");
+    // Establish the return focus target before reopening the native dialog.
+    opener.focus({ preventScroll: true });
+    nextDialog.showModal();
+    nextDialog.querySelector(".incident-modal-body").scrollTop = dialogScroll;
+    if (active.matches(".incident-modal-body")) nextDialog.querySelector(".incident-modal-body").focus({ preventScroll: true });
+  } else if (focusedTabId) {
+    document.getElementById(focusedTabId).focus({ preventScroll: true });
+  } else if (focusedPanel) {
+    restorePanelFocus(document.getElementById(focusedPanel.id), focusKey, historyRow && historyRow.dataset.historyKey);
+  }
+}
+
+function renderLoadError() {
+  var app = document.getElementById("app");
+  app.textContent = "";
+  var retry = el("button", { className: "retry", type: "button" }, ["Retry"]);
+  retry.addEventListener("click", loadData);
+  app.appendChild(el("div", { className: "empty-card load-error", role: "alert" }, [
+    el("span", null, ["Status data could not be loaded."]), retry,
+  ]));
+}
+
+var FETCH_TIMEOUT_MS = 15000;
+// The deadline covers reading the body too, so a stalled response cannot keep
+// loadInFlight pending and block every later poll and retry.
+function fetchText(url, options) {
+  var controller = typeof AbortController === "function" ? new AbortController() : null;
+  var timer;
+  var deadline = new Promise(function (resolve, reject) {
+    timer = setTimeout(function () {
+      if (controller) controller.abort();
+      reject(new Error("request timed out"));
+    }, FETCH_TIMEOUT_MS);
+  });
+  var request = fetch(url, controller ? Object.assign({}, options, { signal: controller.signal }) : options).then(function (res) {
+    if (!res.ok) {
+      return res.text().catch(function () { return ""; }).then(function (body) {
+        throw new Error("HTTP " + res.status + (body ? ": " + body.slice(0, 200) : ""));
+      });
+    }
+    return res.text();
+  });
+  return Promise.race([request, deadline]).finally(function () { clearTimeout(timer); });
+}
+
+// live.json names the archive version it belongs to; the archive (closed
+// history) is refetched only when that changes. KV is eventually consistent,
+// so a copy that carries another version is refetched past the HTTP cache once.
+var loadedArchive = null;
+function fetchMatching(version, bypassCache) {
+  var url = "/archive.json?v=" + encodeURIComponent(version);
+  return fetchText(url, bypassCache ? { cache: "reload" } : undefined).then(function (body) {
+    var data = JSON.parse(body);
+    if (data.version !== version) throw new Error("archive version mismatch");
+    return data;
+  });
+}
+function archiveFor(live) {
+  var version = live.archiveVersion;
+  if (loadedArchive && loadedArchive.version === version) return Promise.resolve(loadedArchive.data);
+  return fetchMatching(version, false)
+    .catch(function () { return fetchMatching(version, true); })
+    .then(function (data) {
+      loadedArchive = { version: version, data: data };
+      return data;
+    });
+}
+
+function ownValue(map, key, fallback) {
+  return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : fallback;
+}
+
+function mergeSnapshot(archive, live) {
+  function withTimeline(item, closed) {
+    return Object.assign({}, item, { timeline90: closed.concat(item.current ? [item.current] : []) });
+  }
+  var protocols = {};
+  Object.keys(live.protocols).forEach(function (name) {
+    protocols[name] = withTimeline(live.protocols[name], ownValue(archive.protocols, name, []));
+  });
+  return Object.assign({}, live, {
+    protocols: protocols,
+    components: live.components.map(function (component) {
+      return withTimeline(component, ownValue(archive.components, component.component, []));
+    }),
+    incidents: archive.incidents.concat(live.incidents),
+    openIncidents: live.incidents,
+  });
+}
+
+var STALE_MS = 600000;
+var lastSnapshot = null;
+var loadFailed = false;
+var loadInFlight = null;
+var expiryTimer = null;
+var nextStatusExpiry = Infinity;
+var lastRenderedView = null;
+
+function expiryAt(timestamp) {
+  return Date.parse(timestamp) + STALE_MS;
+}
+
+function showSnapshot(snapshot, refreshFailed) {
+  var data = snapshot.data;
+  var now = Date.now();
+  var expires = expiryAt(data.generatedAt);
+  var stale = !(expires > now);
+  var warning = refreshFailed ? "Status refresh failed. Showing the last available history."
+    : stale ? "Status data is stale. Showing the last available history." : "";
+  var nextExpiry = warning ? Infinity : expires;
+  function currentStatus(sample) {
+    var sampleExpiry = expiryAt(sample.lastChecked);
+    var reporting = !warning && sample.isReporting !== false && sampleExpiry > now;
+    if (reporting) nextExpiry = Math.min(nextExpiry, sampleExpiry);
+    return Object.assign({}, sample, { isReporting: reporting });
+  }
+  var protocols = Object.fromEntries(Object.entries(data.protocols).map(function (entry) {
+    var protocol = entry[1];
+    return [entry[0], Object.assign({}, protocol, { latestEndpoints: protocol.latestEndpoints.map(currentStatus) })];
+  }));
+  var view = { protocols: protocols, components: data.components.map(currentStatus), incidents: data.incidents };
+  // The archive is covered by its version, so only what live.json carries is compared.
+  // lastChecked affects the expiry timer and isReporting, but is never displayed.
+  var serialized = JSON.stringify([data.archiveVersion, protocols, view.components, data.openIncidents], function (key, value) {
+    return key === "lastChecked" || key === "timeline90" ? undefined : value;
+  });
+  if (serialized !== lastRenderedView) {
+    render(view);
+    lastRenderedView = serialized;
+  }
+  setSnapshotWarning(warning);
+  document.getElementById("updated").textContent = "Updated " + new Date(data.generatedAt).toLocaleTimeString();
+  lastSnapshot = snapshot;
+  loadFailed = refreshFailed;
+  clearTimeout(expiryTimer);
+  nextStatusExpiry = nextExpiry;
+  if (Number.isFinite(nextExpiry)) {
+    expiryTimer = setTimeout(function () { showSnapshot(lastSnapshot, loadFailed); }, nextExpiry - now);
+  }
+}
+
+function setSnapshotWarning(message) {
+  var warning = document.getElementById("snapshot-warning");
+  if (warning.textContent !== message) warning.textContent = message;
+  warning.hidden = !message;
+}
+
+function loadData() {
+  if (loadInFlight) return loadInFlight;
+  loadInFlight = fetchText("/live.json")
+    .then(function (body) {
+      if (lastSnapshot && body === lastSnapshot.body) {
+        if (loadFailed || Date.now() >= nextStatusExpiry) showSnapshot(lastSnapshot, false);
+        return;
+      }
+      var live = JSON.parse(body);
+      return archiveFor(live).then(function (archive) {
+        showSnapshot({ body: body, data: mergeSnapshot(archive, live) }, false);
+      });
+    })
+    .catch(function (error) {
+      console.warn("Status refresh failed: " + error.message);
+      if (!lastSnapshot) renderLoadError();
+      else if (!loadFailed) showSnapshot(lastSnapshot, true);
+    })
+    .finally(function () { loadInFlight = null; });
+  return loadInFlight;
+}
+
+var themeToggle = document.getElementById("theme-toggle");
+function syncThemeToggle() {
+  var target = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  themeToggle.setAttribute("aria-label", "Switch to " + target + " theme");
+  themeToggle.title = "Switch to " + target + " theme";
+}
+syncThemeToggle();
+themeToggle.addEventListener("click", function () {
+  var theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem("status-theme", theme); } catch (e) {}
+  syncThemeToggle();
+});
+
+var resizeEqualizeTimer = null;
+window.addEventListener("resize", function () {
+  clearTimeout(resizeEqualizeTimer);
+  resizeEqualizeTimer = setTimeout(function () {
+    var app = document.getElementById("app");
+    var visiblePanel = app.querySelector(".tab-panel:not([hidden])");
+    if (visiblePanel) scheduleEqualizeCardWidths(visiblePanel);
+  }, 150);
+});
+
+loadData();
+setInterval(loadData, 30000);
+</script>
+</body>
+</html>

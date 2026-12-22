@@ -1,0 +1,129 @@
+---
+import Workbench from '@root/pages/internal/_Workbench.astro';
+import Direction from '@root/pages/internal/_Direction.astro';
+import Frames from '@root/pages/internal/_Frames.astro';
+import StateControls from '@root/pages/internal/_StateControls.astro';
+import { SCENARIOS, STAGE } from '@root/pages/internal/status-page/_stage';
+
+/**
+ * THE PRIVATE CLOUD STATUS PAGE, reskinned. It ships from its own worker, not from this site, so what
+ * is judged here is a plain HTML file (`prototypes/status-page/`) in frames, beside the page as it is
+ * live today. The controls put every frame in one state: theme, tab, and what the data says.
+ */
+const route = (variant: string) => `${STAGE}/${variant}/operational.html?view=endpoints`;
+const DESKTOP = [{ w: 1200, h: 1500 }];
+---
+
+<Workbench
+	title="Status page"
+	description="The Private Cloud status page in ThingsBoard's style, beside the one that is live."
+>
+	<aside class="brief" slot="brief">
+		<p class="brief__kicker">Private Cloud status page</p>
+		<dl class="brief__facts">
+			<div>
+				<dt>Asked</dt>
+				<dd>
+					The page works, but its look was generated. Bring it to ThingsBoard’s colours, type, components and logo, with
+					every state, both themes, desktop and phone.
+				</dd>
+			</div>
+			<div>
+				<dt>Changed</dt>
+				<dd>
+					One overall status opens the page. The endpoints are grouped as Platform, Transports and Integrations, so a
+					row says “CoAP” and not “TRANSPORT COAP”. Availability never rounds up to 100% and carries no colour of its
+					own. Every status has its own icon.
+				</dd>
+			</div>
+			<div>
+				<dt>Data</dt>
+				<dd>
+					Saved from the QA instance on 22 December 2026 and moved to today, its name and addresses replaced. The states
+					other than Operational are made from it.
+				</dd>
+			</div>
+			<div>
+				<dt>Ships from</dt>
+				<dd>
+					The status worker’s own code, not this site. <code>prototypes/status-page/README.md</code> lists what the
+					integration needs.
+				</dd>
+			</div>
+		</dl>
+	</aside>
+
+	<Fragment slot="controls">
+		<StateControls scrolled={false} drawer={false} />
+		<div class="page-ctl" role="group" aria-label="Tab">
+			<span class="page-ctl__name">Tab</span>
+			<button type="button" data-sp="view" data-v="endpoints" aria-pressed="true">
+				Endpoints
+			</button>
+			<button type="button" data-sp="view" data-v="components" aria-pressed="false">
+				Components
+			</button>
+		</div>
+		<div class="page-ctl page-ctl--wrap" role="group" aria-label="State">
+			<span class="page-ctl__name">State</span>
+			{SCENARIOS.map((s, i) => (
+				<button type="button" data-sp="scenario" data-v={s.id} aria-pressed={i === 0 ? 'true' : 'false'}>
+					{s.label}
+				</button>
+			))}
+		</div>
+	</Fragment>
+
+	<Direction
+		name="Reskin"
+		note="The proposal: the same data and sections, on the site’s kit."
+		source="prototypes/status-page/index.html"
+	>
+		<div class="sp">
+			<Frames route={route('after')} frames={DESKTOP} says={{ 1200: 'Desktop' }} />
+			<Frames route={route('after')} phone says={{ 375: 'Phone' }} />
+		</div>
+	</Direction>
+
+	<Direction
+		name="Live today"
+		shipping
+		note="The page as the worker serves it."
+		source="prototypes/status-page/before/index.html"
+	>
+		<div class="sp">
+			<Frames route={route('before')} frames={DESKTOP} says={{ 1200: 'Desktop' }} />
+			<Frames route={route('before')} phone says={{ 375: 'Phone' }} />
+		</div>
+	</Direction>
+</Workbench>
+
+<script>
+	// The tab and the state are part of each frame's address: rewrite it, then have `_Frames` re-source.
+	const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-sp]')];
+	const picked: Record<string, string> = { view: 'endpoints', scenario: 'operational' };
+
+	buttons.forEach((b) =>
+		b.addEventListener('click', () => {
+			picked[b.dataset.sp!] = b.dataset.v!;
+			buttons.forEach((x) => x.setAttribute('aria-pressed', String(picked[x.dataset.sp!] === x.dataset.v)));
+			document.querySelectorAll<HTMLIFrameElement>('iframe[data-fr-route]').forEach((frame) => {
+				frame.dataset.frRoute = frame.dataset
+					.frRoute!.replace(/[^/]+\.html/, `${picked.scenario}.html`)
+					.replace(/view=\w+/, `view=${picked.view}`);
+			});
+			document.dispatchEvent(new CustomEvent('chrome-state'));
+		})
+	);
+</script>
+
+<style>
+	.sp {
+		display: grid;
+		gap: 40px;
+	}
+
+	.page-ctl--wrap {
+		flex-wrap: wrap;
+	}
+</style>

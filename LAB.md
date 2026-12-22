@@ -246,6 +246,11 @@ shipping one first, with its check), `[` and `]` to step between them keeping yo
 and number the sections. The homepage mounts the island at its `TEMP-INTERNAL-NAV` marker on `lab`
 only; `handoff` keeps the marker and nothing else.
 
+**Status page** (`/internal/status-page/`) — the Private Cloud status page in ThingsBoard's style, in frames
+beside the live one, in every state it has. It ships from its own Cloudflare worker, not from this site, so
+it is a plain HTML file in `prototypes/status-page/`, whose README lists what the integration needs;
+`_stage.ts` stands in for the worker.
+
 The other homepage areas FE-handoff had — Components (its sections), Flows (sign-up, sign-in) — are
 still to be rebuilt. Their old addresses land on the hub until then (`[...legacy].astro`), which also
 sends the old library addresses to the Design system. The ecosystem cards page (`library/cards`) was
