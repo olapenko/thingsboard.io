@@ -3,14 +3,15 @@ import Workbench from '@root/pages/internal/_Workbench.astro';
 import Direction from '@root/pages/internal/_Direction.astro';
 import Frames from '@root/pages/internal/_Frames.astro';
 import StateControls from '@root/pages/internal/_StateControls.astro';
-import { SCENARIOS, STAGE } from '@root/pages/internal/status-page/_stage';
+import { INCIDENTS, SCENARIOS, STAGE } from '@root/pages/internal/status-page/_stage';
 
 /**
  * THE PRIVATE CLOUD STATUS PAGE, reskinned. It ships from its own worker, not from this site, so what
  * is judged here is a plain HTML file (`prototypes/status-page/`) in frames, beside the page as it is
- * live today. The controls put every frame in one state: theme, tab, and what the data says.
+ * live today. Each direction below says what it is. The controls put every frame in one state: theme,
+ * tab (where there are tabs), what the data says, and how the incidents are laid out (where there are none).
  */
-const route = (variant: string) => `${STAGE}/${variant}/operational.html?view=endpoints`;
+const route = (variant: string) => `${STAGE}/${variant}/operational.html?view=endpoints&incidents=${INCIDENTS[0].id}`;
 const DESKTOP = [{ w: 1200, h: 1500 }];
 ---
 
@@ -31,9 +32,9 @@ const DESKTOP = [{ w: 1200, h: 1500 }];
 			<div>
 				<dt>Changed</dt>
 				<dd>
-					One overall status opens the page. The endpoints are grouped as Platform, Transports and Integrations, so a
-					row says “CoAP” and not “TRANSPORT COAP”. Availability never rounds up to 100% and carries no colour of its
-					own. Every status has its own icon.
+					One page instead of two tabs, with one overall status on top. The endpoints are grouped as Platform,
+					Transports and Integrations, so a row says “CoAP” and not “TRANSPORT COAP”. Availability never rounds up to
+					100% and carries no colour of its own. Every status has its own icon.
 				</dd>
 			</div>
 			<div>
@@ -55,7 +56,7 @@ const DESKTOP = [{ w: 1200, h: 1500 }];
 
 	<Fragment slot="controls">
 		<StateControls scrolled={false} drawer={false} />
-		<div class="page-ctl" role="group" aria-label="Tab">
+		<div class="page-ctl page-ctl--tab" role="group" aria-label="Tab">
 			<span class="page-ctl__name">Tab</span>
 			<button type="button" data-sp="view" data-v="endpoints" aria-pressed="true">
 				Endpoints
@@ -72,16 +73,58 @@ const DESKTOP = [{ w: 1200, h: 1500 }];
 				</button>
 			))}
 		</div>
+		<div class="page-ctl page-ctl--wrap page-ctl--incidents" role="group" aria-label="Incidents">
+			<span class="page-ctl__name">Incidents</span>
+			{INCIDENTS.map((s, i) => (
+				<button type="button" data-sp="incidents" data-v={s.id} aria-pressed={i === 0 ? 'true' : 'false'}>
+					{s.label}
+				</button>
+			))}
+		</div>
 	</Fragment>
 
 	<Direction
-		name="Reskin"
-		note="The proposal: the same data and sections, on the site’s kit."
+		name="One page"
+		primary
+		note="Endpoints and components together, one bar per day: the last 90 days, or on a phone the last 30 with arrows to the two months before."
 		source="prototypes/status-page/index.html"
 	>
 		<div class="sp">
 			<Frames route={route('after')} frames={DESKTOP} says={{ 1200: 'Desktop' }} />
 			<Frames route={route('after')} phone says={{ 375: 'Phone' }} />
+		</div>
+	</Direction>
+
+	<Direction
+		name="Outages with reports"
+		note="One entry per outage instead of one per check, with what a person wrote about it, and planned maintenance above the services. The reports are made up."
+		source="prototypes/status-page/outages.js"
+	>
+		<div class="sp">
+			<Frames route={route('outages')} frames={DESKTOP} says={{ 1200: 'Desktop' }} />
+			<Frames route={route('outages')} phone says={{ 375: 'Phone' }} />
+		</div>
+	</Direction>
+
+	<Direction
+		name="30/60/90 switch"
+		note="The same page with a choice of 30, 60 or 90 days. A bar is 6 hours to a day, and 1 to 3 days on a narrow screen."
+		source="prototypes/status-page/ranges.html"
+	>
+		<div class="sp">
+			<Frames route={route('ranges')} frames={DESKTOP} says={{ 1200: 'Desktop' }} />
+			<Frames route={route('ranges')} phone says={{ 375: 'Phone' }} />
+		</div>
+	</Direction>
+
+	<Direction
+		name="Tabs"
+		note="The same design with Endpoints and Components on a tab each, as the live page has them."
+		source="prototypes/status-page/tabs.html"
+	>
+		<div class="sp">
+			<Frames route={route('tabs')} frames={DESKTOP} says={{ 1200: 'Desktop' }} />
+			<Frames route={route('tabs')} phone says={{ 375: 'Phone' }} />
 		</div>
 	</Direction>
 
@@ -101,7 +144,7 @@ const DESKTOP = [{ w: 1200, h: 1500 }];
 <script>
 	// The tab and the state are part of each frame's address: rewrite it, then have `_Frames` re-source.
 	const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-sp]')];
-	const picked: Record<string, string> = { view: 'endpoints', scenario: 'operational' };
+	const picked: Record<string, string> = { view: 'endpoints', scenario: 'operational', incidents: 'plain' };
 
 	buttons.forEach((b) =>
 		b.addEventListener('click', () => {
@@ -110,7 +153,8 @@ const DESKTOP = [{ w: 1200, h: 1500 }];
 			document.querySelectorAll<HTMLIFrameElement>('iframe[data-fr-route]').forEach((frame) => {
 				frame.dataset.frRoute = frame.dataset
 					.frRoute!.replace(/[^/]+\.html/, `${picked.scenario}.html`)
-					.replace(/view=\w+/, `view=${picked.view}`);
+					.replace(/view=\w+/, `view=${picked.view}`)
+					.replace(/incidents=\w+/, `incidents=${picked.incidents}`);
 			});
 			document.dispatchEvent(new CustomEvent('chrome-state'));
 		})
@@ -125,5 +169,11 @@ const DESKTOP = [{ w: 1200, h: 1500 }];
 
 	.page-ctl--wrap {
 		flex-wrap: wrap;
+	}
+
+	/* The tab is picked only where there are tabs, the incidents' layout only where there are none. */
+	:global(body:not(:has(:is([data-direction='tabs'], [data-direction='live-today']):not([hidden])))) .page-ctl--tab,
+	:global(body:has(:is([data-direction='tabs'], [data-direction='live-today']):not([hidden]))) .page-ctl--incidents {
+		display: none;
 	}
 </style>

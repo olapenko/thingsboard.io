@@ -10,8 +10,28 @@ import { join } from 'node:path';
 const ROOT = join(process.cwd(), 'prototypes/status-page');
 export const STAGE = '/internal/status-page/stage';
 
-export const VARIANTS = { before: 'before/index.html', after: 'index.html' } as const;
+export const VARIANTS = {
+	before: 'before/index.html',
+	after: 'index.html',
+	outages: 'index.html',
+	ranges: 'ranges.html',
+	tabs: 'tabs.html',
+} as const;
 export type Variant = keyof typeof VARIANTS;
+
+/** What the lab puts into a variant's page: styles at the end of its own, scripts just before it starts loading. */
+const ADD_ONS: Partial<Record<Variant, string[]>> = {
+	after: ['layouts.css'],
+	outages: ['layouts.css', 'outages.css', 'outages.js'],
+};
+
+/** The incident list's layouts, in the order the lab offers them; the first is the page's default. */
+export const INCIDENTS = [
+	{ id: 'plain', label: 'No card' },
+	{ id: 'separate', label: 'Day sections, separate' },
+	{ id: 'joined', label: 'Day sections, joined' },
+	{ id: 'card', label: 'One card' },
+] as const;
 
 export const SCENARIOS = [
 	{ id: 'operational', label: 'Operational' },
@@ -151,15 +171,124 @@ export async function archiveJson(scenario: Scenario): Promise<Archive> {
 	return archive;
 }
 
-/** Puts the framed page in the state its query asks for: `?theme=` from the workbench, `?view=` for the tab. */
-const STATE_SCRIPT = `<script>(function(){var q=new URLSearchParams(location.search),t=q.get("theme"),v=q.get("view");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(v&&!location.hash)history.replaceState(null,"","#"+v)})()</script>`;
+interface Update {
+	ts: number;
+	status: 'investigating' | 'identified' | 'monitoring' | 'resolved';
+	text: string;
+}
+/** What a person adds to an outage. */
+interface Report {
+	title: string;
+	impact: string | null;
+	cause: string | null;
+	followUp: string | null;
+	updates: Update[];
+}
+/** Every failure of one outage, however many checks saw it. Its number is given once and never changes. */
+interface Outage {
+	id: number;
+	severity: string;
+	startTs: number;
+	/** `null` while it is still going on, for the outage and for each failure in it. */
+	endTs: number | null;
+	incidents: (Omit<Incident, 'endTs'> & { endTs: number | null })[];
+	report: Report | null;
+}
+interface Maintenance {
+	id: string;
+	title: string;
+	startTs: number;
+	endTs: number;
+	checks: Pick<Incident, 'check' | 'source'>[];
+	text: string;
+}
+type Ago<T extends { ts: number }> = Omit<T, 'ts'> & { minutesAgo: number };
+interface ReportsFile {
+	reports: (Report & { outage: number })[];
+	open: Partial<Record<Scenario, Omit<Report, 'updates'> & { updates: Ago<Update>[] }>>;
+	maintenance: (Omit<Maintenance, 'startTs' | 'endTs'> & { startsInMinutes: number; minutes: number })[];
+}
+
+/** Failures this close together are one outage. The closest two that are really apart are 12 minutes from each other. */
+const OUTAGE_GAP = 5 * MINUTE;
+const SEVERITIES = ['degraded', 'disruption', 'unavailable'];
+
+function outagesOf(closed: Incident[], open: Incident[]): Outage[] {
+	const groups: { endTs: number; incidents: Incident[] }[] = [];
+	for (const incident of [...closed, ...open].sort((a, b) => a.startTs - b.startTs)) {
+		const last = groups.at(-1);
+		if (last && incident.startTs <= last.endTs + OUTAGE_GAP) {
+			last.incidents.push(incident);
+			last.endTs = Math.max(last.endTs, incident.endTs);
+		} else groups.push({ endTs: incident.endTs, incidents: [incident] });
+	}
+	return groups.map(({ endTs, incidents }, i) => ({
+		id: i + 1,
+		severity: SEVERITIES[Math.max(...incidents.map((x) => SEVERITIES.indexOf(x.severity)))],
+		startTs: incidents[0].startTs,
+		endTs: incidents.some((x) => open.includes(x)) ? null : endTs,
+		incidents: incidents.map((x) => (open.includes(x) ? { ...x, endTs: null } : x)),
+		report: null,
+	}));
+}
+
+/**
+ * What the worker would have to add: the outages with their numbers, the reports by number, planned maintenance.
+ * The reports and the maintenance are MADE UP. Only the `outages` variant reads this.
+ */
+export async function outagesJson(scenario: Scenario): Promise<{ outages: Outage[]; maintenance: Maintenance[] }> {
+	const [saved, live, archive, file] = await Promise.all([
+		load<Live>('live.json'),
+		liveJson(scenario),
+		archiveJson(scenario),
+		load<ReportsFile>('reports.json'),
+	]);
+	const shift = historyShift(saved);
+	const now = Date.now();
+	const nextHour = Math.ceil(now / (60 * MINUTE)) * 60 * MINUTE;
+	const outages = outagesOf(archive.incidents, live.incidents);
+	for (const { outage: id, ...report } of file.reports) {
+		const outage = outages.find((o) => o.id === id);
+		if (outage) outage.report = { ...report, updates: report.updates.map((u) => ({ ...u, ts: u.ts + shift })) };
+	}
+	const current = outages.find((o) => o.endTs === null);
+	const written = file.open[scenario];
+	if (current && written) {
+		current.report = {
+			...written,
+			updates: written.updates.map(({ minutesAgo, ...u }) => ({ ...u, ts: now - minutesAgo * MINUTE })),
+		};
+	}
+	return {
+		outages,
+		maintenance: file.maintenance.map(({ startsInMinutes, minutes, ...m }) => ({
+			...m,
+			startTs: nextHour + startsInMinutes * MINUTE,
+			endTs: nextHour + (startsInMinutes + minutes) * MINUTE,
+		})),
+	};
+}
+
+/** Puts the framed page in the state its query asks for: `?theme=` from the workbench, `?view=` for the tab, `?incidents=` for the list's layout. */
+const STATE_SCRIPT = `<script>(function(){var q=new URLSearchParams(location.search),t=q.get("theme"),v=q.get("view"),i=q.get("incidents");if(i)document.documentElement.dataset.incidents=i;if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(v&&!location.hash)history.replaceState(null,"","#"+v)})()</script>`;
+
+async function withAddOns(html: string, files: string[] = []): Promise<string> {
+	const parts = await Promise.all(files.map((file) => readFile(join(ROOT, file), 'utf8')));
+	return parts.reduce((page, part, i) => {
+		const before = files[i].endsWith('.css') ? '</style>' : 'loadData();\nsetInterval(loadData';
+		const at = page.lastIndexOf(before);
+		if (at < 0) throw new Error(`The status page has no "${before}" to put ${files[i]} before`);
+		return `${page.slice(0, at)}${part}\n${page.slice(at)}`;
+	}, html);
+}
 
 export async function stagePage(variant: Variant, scenario: Scenario): Promise<string> {
-	const html = await readFile(join(ROOT, VARIANTS[variant]), 'utf8');
+	const html = await withAddOns(await readFile(join(ROOT, VARIANTS[variant]), 'utf8'), ADD_ONS[variant]);
 	const data = `${STAGE}/data/${scenario}`;
 	return html
 		.replace('"/live.json"', `"${data}/live.json"`)
 		.replace('"/archive.json?v="', `"${data}/archive.json?v="`)
+		.replace("'/outages.json'", `'${data}/outages.json'`)
 		.replace(/"\/favicon\.svg[^"]*"/, '"/favicon.svg"')
 		.replaceAll('/fonts/ubuntu-', `${STAGE}/fonts/ubuntu-`)
 		.replace('<style>', `${STATE_SCRIPT}\n<style>`);
