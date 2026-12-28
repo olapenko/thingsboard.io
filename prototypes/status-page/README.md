@@ -233,7 +233,7 @@ For whoever owns the task (Volodymyr Babak):
 
 Settled on 28 December 2026: each customer has a page of its own that does not depend on their cluster, and gets the link
 during onboarding; it opens without a login, which may come later for those who ask; the team adds maintenance and
-incidents by hand; ThingsBoard Cloud is not part of this task, and whether it gets a page is being discussed.
+incidents by hand; a ThingsBoard Cloud page is wanted, but it is not part of this task and is waiting for metrics to show.
 
 1. **Does an incident added by hand count in the uptime?** Now it does not, and the bars stay green for that day.
 2. **Does our uptime match the SLA's?** Private Cloud has one in its contracts: 99.9% on Launch and Growth, 99.95% on Scale
