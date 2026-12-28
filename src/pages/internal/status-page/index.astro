@@ -4,15 +4,15 @@ import Direction from '@root/pages/internal/_Direction.astro';
 import Frames from '@root/pages/internal/_Frames.astro';
 import StateControls from '@root/pages/internal/_StateControls.astro';
 import { CLOUD_REGIONS } from '@util/cloud-regions';
-import { INCIDENTS, SCENARIOS, STAGE } from '@root/pages/internal/status-page/_stage';
+import { SCENARIO_GROUPS, STAGE } from '@root/pages/internal/status-page/_stage';
 
 /**
  * THE PRIVATE CLOUD STATUS PAGE, reskinned. It ships from its own worker, not from this site, so what
  * is judged here is a plain HTML file (`prototypes/status-page/`) in frames, beside the page as it is
- * live today. Each direction below says what it is. The controls put every frame in one state: theme,
- * tab (where there are tabs), what the data says, and how the incidents are laid out (where there are none).
+ * live today. Each direction below says what it is. The controls put every frame in one state: what the data
+ * says, the theme, the draft of "Get updates" (on the main version) and the live page's tab.
  */
-const route = (variant: string) => `${STAGE}/${variant}/operational.html?view=endpoints&incidents=${INCIDENTS[0].id}`;
+const route = (variant: string) => `${STAGE}/${variant}/operational.html?view=endpoints`;
 const CLOUD = `${STAGE}/cloud/${CLOUD_REGIONS[0].id}/operational/?view=endpoints`;
 const DESKTOP = [{ w: 1200, h: 1500 }];
 const TABLET = [{ w: 768, h: 1100 }];
@@ -58,7 +58,27 @@ const TABLET = [{ w: 768, h: 1100 }];
 	</aside>
 
 	<Fragment slot="controls">
-		<StateControls scrolled={false} drawer={false} />
+		<label class="page-ctl sp-state">
+			<span class="page-ctl__name">State</span>
+			<select data-sp="scenario" autocomplete="off">
+				{SCENARIO_GROUPS.map(([name, states]) => (
+					<optgroup label={name}>
+						{states.map((s) => (
+							<option value={s.id}>{s.label}</option>
+						))}
+					</optgroup>
+				))}
+			</select>
+		</label>
+		<div class="page-ctl page-ctl--updates" role="group" aria-label="Get updates, a draft">
+			<span class="page-ctl__name">Get updates (draft)</span>
+			<button type="button" data-sp="updates" data-v="off" aria-pressed="true">
+				Off
+			</button>
+			<button type="button" data-sp="updates" data-v="on" aria-pressed="false">
+				On
+			</button>
+		</div>
 		<div class="page-ctl page-ctl--tab" role="group" aria-label="Tab">
 			<span class="page-ctl__name">Tab</span>
 			<button type="button" data-sp="view" data-v="endpoints" aria-pressed="true">
@@ -68,28 +88,13 @@ const TABLET = [{ w: 768, h: 1100 }];
 				Components
 			</button>
 		</div>
-		<div class="page-ctl page-ctl--wrap" role="group" aria-label="State">
-			<span class="page-ctl__name">State</span>
-			{SCENARIOS.map((s, i) => (
-				<button type="button" data-sp="scenario" data-v={s.id} aria-pressed={i === 0 ? 'true' : 'false'}>
-					{s.label}
-				</button>
-			))}
-		</div>
-		<div class="page-ctl page-ctl--wrap page-ctl--incidents" role="group" aria-label="Incidents">
-			<span class="page-ctl__name">Incidents</span>
-			{INCIDENTS.map((s, i) => (
-				<button type="button" data-sp="incidents" data-v={s.id} aria-pressed={i === 0 ? 'true' : 'false'}>
-					{s.label}
-				</button>
-			))}
-		</div>
+		<StateControls scrolled={false} drawer={false} />
 	</Fragment>
 
 	<Direction
 		name="One page"
 		primary
-		note="Endpoints and components together, one bar per day: the last 90 days, or on a phone the last 30 with arrows to the two months before. One entry per outage, found by the checks or added by hand, and planned maintenance above the services. The reports are made up."
+		note="Endpoints and components together, one bar per day: the last 90 days, or on a phone the last 30 with arrows to the two months before. One entry per outage, found by the checks or added by hand, and planned maintenance above the services. The reports are made up. “Get updates” above turns on a draft for subscribing by email or RSS: it sends nothing, and an address that starts with “error” shows the failure."
 		source="prototypes/status-page/index.html"
 	>
 		<div class="sp">
@@ -123,28 +128,6 @@ const TABLET = [{ w: 768, h: 1100 }];
 	</Direction>
 
 	<Direction
-		name="30/60/90 switch"
-		note="The same page with a choice of 30, 60 or 90 days. A bar is 6 hours to a day, and 1 to 3 days on a narrow screen."
-		source="prototypes/status-page/ranges.html"
-	>
-		<div class="sp">
-			<Frames route={route('ranges')} frames={DESKTOP} says={{ 1200: 'Desktop' }} />
-			<Frames route={route('ranges')} phone says={{ 375: 'Phone' }} />
-		</div>
-	</Direction>
-
-	<Direction
-		name="Tabs"
-		note="The same design with Endpoints and Components on a tab each, as the live page has them."
-		source="prototypes/status-page/tabs.html"
-	>
-		<div class="sp">
-			<Frames route={route('tabs')} frames={DESKTOP} says={{ 1200: 'Desktop' }} />
-			<Frames route={route('tabs')} phone says={{ 375: 'Phone' }} />
-		</div>
-	</Direction>
-
-	<Direction
 		name="Live today"
 		shipping
 		note="The page as the worker serves it."
@@ -158,43 +141,114 @@ const TABLET = [{ w: 768, h: 1100 }];
 </Workbench>
 
 <script>
-	// The tab and the state are part of each frame's address: rewrite it, then have `_Frames` re-source.
-	const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-sp]')];
-	const picked: Record<string, string> = { view: 'endpoints', scenario: 'operational', incidents: 'plain' };
+	// What is picked is part of each frame's address: rewrite it, then have `_Frames` re-source. Kept for the tab's life, as
+	// the page reloads on every edit.
+	const KEY = 'lab:status-page';
+	const picked = { scenario: 'operational', updates: 'off', view: 'endpoints' };
+	const state = document.querySelector<HTMLSelectElement>('select[data-sp]')!;
+	const buttons = [...document.querySelectorAll<HTMLButtonElement>('button[data-sp]')];
 
+	try {
+		Object.assign(picked, JSON.parse(sessionStorage.getItem(KEY) ?? '{}'));
+	} catch {
+		/* starts from the normal day */
+	}
+	if (![...state.options].some((o) => o.value === picked.scenario)) picked.scenario = 'operational';
+
+	const show = () => {
+		state.value = picked.scenario;
+		buttons.forEach((b) =>
+			b.setAttribute('aria-pressed', String(picked[b.dataset.sp as keyof typeof picked] === b.dataset.v))
+		);
+		document.querySelectorAll<HTMLIFrameElement>('iframe[data-fr-route]').forEach((frame) => {
+			frame.dataset.frRoute = frame.dataset
+				.frRoute!.replace(/[^/]+(\.html|\/)(?=\?)/, `${picked.scenario}$1`)
+				.replace(/\/stage\/(after|updates)\//, `/stage/${picked.updates === 'on' ? 'updates' : 'after'}/`)
+				.replace(/view=\w+/, `view=${picked.view}`);
+		});
+		document.dispatchEvent(new CustomEvent('chrome-state'));
+	};
+	const pick = (key: string, value: string) => {
+		waiting.clear();
+		Object.assign(picked, { [key]: value });
+		try {
+			sessionStorage.setItem(KEY, JSON.stringify(picked));
+		} catch {
+			/* it still works until the reload */
+		}
+		show();
+	};
+
+	// "Get updates" turned on: every frame, and the lab itself, goes to the button once, as it is below the fold.
+	const [first, ...others] = document.querySelectorAll<HTMLIFrameElement>('[data-direction="one-page"] iframe');
+	const waiting = new Set<HTMLIFrameElement>();
+	window.addEventListener('message', (e) => {
+		if (e.origin !== location.origin || e.data !== 'updates-ready') return;
+		const frame = [...waiting].find((f) => f.contentWindow === e.source);
+		const button = frame?.contentDocument?.querySelector('.updates-open');
+		if (!frame || !button) return;
+		waiting.delete(frame);
+		const page = frame.contentWindow!;
+		page.scrollTo({ top: page.scrollY + button.getBoundingClientRect().top - 24, behavior: 'instant' });
+		if (frame !== first) return;
+		const box = frame.getBoundingClientRect();
+		const scale = box.width / frame.offsetWidth;
+		window.scrollBy({ top: box.top + button.getBoundingClientRect().top * scale - 200, behavior: 'instant' });
+	});
+
+	state.addEventListener('change', () => pick('scenario', state.value));
 	buttons.forEach((b) =>
 		b.addEventListener('click', () => {
-			picked[b.dataset.sp!] = b.dataset.v!;
-			buttons.forEach((x) => x.setAttribute('aria-pressed', String(picked[x.dataset.sp!] === x.dataset.v)));
-			document.querySelectorAll<HTMLIFrameElement>('iframe[data-fr-route]').forEach((frame) => {
-				frame.dataset.frRoute = frame.dataset
-					.frRoute!.replace(/[^/]+(\.html|\/)(?=\?)/, `${picked.scenario}$1`)
-					.replace(/view=\w+/, `view=${picked.view}`)
-					.replace(/incidents=\w+/, `incidents=${picked.incidents}`);
-			});
-			document.dispatchEvent(new CustomEvent('chrome-state'));
+			pick(b.dataset.sp!, b.dataset.v!);
+			if (b.dataset.sp === 'updates' && b.dataset.v === 'on') [first, ...others].forEach((f) => waiting.add(f));
 		})
 	);
+	show();
 </script>
 
-<style>
+<style lang="scss">
+	@use '../../../styles/variables' as *;
+
 	.sp {
 		display: grid;
 		gap: 40px;
 	}
 
-	.page-ctl--wrap {
-		flex-wrap: wrap;
+	/* In reach while the frames scroll by, under the area's bar. On a phone they would take a third of the screen. */
+	@media (min-width: 768px) {
+		:global(.wb__controls) {
+			position: sticky;
+			z-index: 2;
+			top: 48px;
+			padding-block: $spacing-3;
+			background: var(--sl-color-bg, #fff);
+			/* A hair wider than the tabs, whose edge would show beside it at half a pixel */
+			box-shadow:
+				-1px 0 var(--sl-color-bg, #fff),
+				1px 0 var(--sl-color-bg, #fff);
+		}
 	}
 
-	/* The tab is picked only where there are tabs, the incidents' layout only in the versions that carry the others. */
-	:global(body:not(:has(:is([data-direction='tabs'], [data-direction='live-today']):not([hidden])))) .page-ctl--tab,
-	:global(
-			body:has(
-				:is([data-direction='tabs'], [data-direction='live-today'], [data-direction='thingsboard-cloud']):not([hidden])
-			)
-		)
-		.page-ctl--incidents {
+	.sp-state select {
+		@include type-small-strong;
+		height: 30px;
+		min-width: 208px;
+		padding: 0 $spacing-2;
+		border: 0;
+		border-radius: $radius-sm;
+		background: transparent;
+		color: var(--color-text, #17181c);
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: 2px solid $color-brand;
+			outline-offset: 1px;
+		}
+	}
+
+	/* A control shows only with a version that has what it changes. */
+	:global(body:not(:has([data-direction='live-today']:not([hidden])))) .page-ctl--tab,
+	:global(body:not(:has([data-direction='one-page']:not([hidden])))) .page-ctl--updates {
 		display: none;
 	}
 </style>

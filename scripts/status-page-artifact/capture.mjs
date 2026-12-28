@@ -14,7 +14,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ANSWERED, SCENARIOS } from '../../src/pages/internal/status-page/_stage.ts';
+import { ANSWERED, SCENARIO_GROUPS } from '../../src/pages/internal/status-page/_stage.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -95,41 +95,18 @@ const setAttr = (node, name, value) => {
 	else node.attrs.push({ name, value });
 };
 
-/** The list at the bottom: the lab's states, under what a reader would look for. */
-const GROUPS = [
-	['Working', { operational: 'Normal day', quiet: 'No incidents in 90 days' }],
-	[
-		'Outages',
-		{
-			degraded: 'Degraded',
-			disruption: 'Disruption',
-			unavailable: 'Unavailable',
-			mixed: 'Several problems at once',
-			'all-down': 'Everything down',
-			'by-hand': 'Added by the team',
-		},
-	],
-	['Maintenance', { planned: 'Maintenance planned', maintenance: 'Maintenance now' }],
-	[
-		'Status page trouble',
-		{ 'no-data': 'Some checks silent', stale: 'Old data', loading: 'Loading', error: 'Status can’t load' },
-	],
-];
-const STATES = GROUPS.flatMap(([, states]) => Object.keys(states));
-if (
-	STATES.toSorted().join() !==
-	SCENARIOS.map((s) => s.id)
-		.toSorted()
-		.join()
-)
-	throw new Error('The list at the bottom and the lab no longer have the same states');
-const strip = `<nav class="preview" aria-label="Preview"><a href="index.html">Summary</a><select id="preview-state" aria-label="State to show" autocomplete="off">${GROUPS.map(
+/** The list at the bottom: the lab's states. */
+const strip = `<nav class="preview" aria-label="Preview"><a href="index.html">Summary</a><select id="preview-state" aria-label="State to show" autocomplete="off">${SCENARIO_GROUPS.map(
 	([name, states]) =>
-		`<optgroup label="${name}">${Object.entries(states)
-			.map(([id, label]) => `<option value="${id}">${label}</option>`)
-			.join('')}</optgroup>`
+		`<optgroup label="${name}">${states.map((s) => `<option value="${s.id}">${s.label}</option>`).join('')}</optgroup>`
 ).join('')}</select></nav>`;
 const search = (words) => `<meta name="claude:search" content="${words}">`;
+
+// What is only a draft stays in the lab: its code is taken out, not just switched off.
+const withoutDrafts = (text) =>
+	text
+		.replace(/\/\/ ── getting updates: a draft[\s\S]*?(?=\/\/ ── planned maintenance: above)/, '')
+		.replace(/\/\* Getting updates: a draft[\s\S]*?(?=\/\* As wide as the banner)/, '');
 
 // Or "Loading" would turn into "could not be loaded" while somebody looks at it.
 const PATIENCE = ['FETCH_TIMEOUT_MS = 15000', 'FETCH_TIMEOUT_MS = window.previewTimeout'];
@@ -140,7 +117,9 @@ const PATIENCE = ['FETCH_TIMEOUT_MS = 15000', 'FETCH_TIMEOUT_MS = window.preview
 	page = must(page, `"${STAGE}/data/operational/live.json"`, '"data/live.json"');
 	page = must(page, `"${STAGE}/data/operational/archive.json?v="`, '"data/archive.json?v="');
 	page = must(page, ...PATIENCE);
-	page = page
+	if (!page.includes('var FLAGS = { updates: false }'))
+		throw new Error('A draft is on: the artifact shows only what is agreed');
+	page = withoutDrafts(page)
 		.replace(/^ *@font-face.*\n/gm, '')
 		.replace(/<link rel="icon"[^>]*>\n?/, '')
 		.replace(/<script>\(function\(\)\{var q=new URLSearchParams[\s\S]*?<\/script>\n?/, '');
@@ -207,14 +186,14 @@ for (const region of [
 		}
 		if (node.nodeName === 'script') {
 			const child = node.childNodes[0];
-			if (child.value.includes('var SEVERITY')) child.value = must(child.value, ...PATIENCE);
+			if (child.value.includes('var SEVERITY')) child.value = withoutDrafts(must(child.value, ...PATIENCE));
 			child.value = ownTheme(child.value)
 				.replace(/"[^"]*\/data\/cloud\/\w+\/operational\/live\.json"/, '"data/live.json"')
 				.replace(/"[^"]*\/data\/operational\/archive\.json\?v="/, '"data/archive.json?v="');
 		}
 	}
 
-	let sheet = ownTheme(css.join('\n'))
+	let sheet = ownTheme(withoutDrafts(css.join('\n')))
 		.replace(/@charset[^;]*;/g, '')
 		// What the dev server leaves of a stylesheet that is only an address.
 		.replace(/^export default "[^"]*";?$/gm, '')

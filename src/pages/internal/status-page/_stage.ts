@@ -15,42 +15,29 @@ export const VARIANTS = {
 	before: 'before/index.html',
 	after: 'index.html',
 	checks: 'index.html',
-	ranges: 'ranges.html',
-	tabs: 'tabs.html',
+	updates: 'index.html',
 } as const;
 export type Variant = keyof typeof VARIANTS;
 
-/** What the lab puts into a variant's page: styles, at the end of its own. */
-const ADD_ONS: Partial<Record<Variant, string[]>> = {
-	after: ['layouts.css'],
-	checks: ['layouts.css'],
-};
-
-/** The incident list's layouts, in the order the lab offers them; the first is the page's default. */
-export const INCIDENTS = [
-	{ id: 'plain', label: 'No card' },
-	{ id: 'separate', label: 'Day sections, separate' },
-	{ id: 'joined', label: 'Day sections, joined' },
-	{ id: 'card', label: 'One card' },
-] as const;
-
+/** Every state to look at, under what a reader would look for. The lab and the shared artifact list them the same way. */
 export const SCENARIOS = [
-	{ id: 'operational', label: 'Operational' },
-	{ id: 'degraded', label: 'Degraded' },
-	{ id: 'disruption', label: 'Disruption' },
-	{ id: 'unavailable', label: 'Unavailable' },
-	{ id: 'mixed', label: 'Several problems' },
-	{ id: 'all-down', label: 'Everything down' },
-	{ id: 'by-hand', label: 'Added by hand' },
-	{ id: 'planned', label: 'Maintenance planned' },
-	{ id: 'maintenance', label: 'Maintenance now' },
-	{ id: 'no-data', label: 'No data' },
-	{ id: 'stale', label: 'Stale' },
-	{ id: 'quiet', label: 'No incidents' },
-	{ id: 'loading', label: 'Loading' },
-	{ id: 'error', label: 'Load error' },
+	{ id: 'operational', label: 'Normal day', group: 'Working' },
+	{ id: 'quiet', label: 'No incidents in 90 days', group: 'Working' },
+	{ id: 'degraded', label: 'Degraded', group: 'Outages' },
+	{ id: 'disruption', label: 'Disruption', group: 'Outages' },
+	{ id: 'unavailable', label: 'Unavailable', group: 'Outages' },
+	{ id: 'mixed', label: 'Several problems at once', group: 'Outages' },
+	{ id: 'all-down', label: 'Everything down', group: 'Outages' },
+	{ id: 'by-hand', label: 'Added by the team', group: 'Outages' },
+	{ id: 'planned', label: 'Maintenance planned', group: 'Maintenance' },
+	{ id: 'maintenance', label: 'Maintenance now', group: 'Maintenance' },
+	{ id: 'no-data', label: 'Some checks silent', group: 'Status page trouble' },
+	{ id: 'stale', label: 'Old data', group: 'Status page trouble' },
+	{ id: 'loading', label: 'Loading', group: 'Status page trouble' },
+	{ id: 'error', label: 'Status can’t load', group: 'Status page trouble' },
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number]['id'];
+export const SCENARIO_GROUPS = Object.entries(Object.groupBy(SCENARIOS, (s) => s.group));
 /** The states with an answer. While loading nothing is asked for, and a failed load finds no file. */
 export const ANSWERED = SCENARIOS.filter((s) => s.id !== 'loading' && s.id !== 'error');
 const ASKING = '\nloadData();\nsetInterval(loadData, 30000);\n';
@@ -373,17 +360,11 @@ async function written(scenario: Scenario) {
 export const liveJson = async (scenario: Scenario): Promise<Live> => (await written(scenario)).live;
 export const archiveJson = async (scenario: Scenario): Promise<Archive> => (await written(scenario)).archive;
 
-/** Puts the framed page in the state its query asks for: `?theme=` from the workbench, `?view=` for the tab, `?incidents=` for the list's layout. */
-const STATE_SCRIPT = `<script>(function(){var q=new URLSearchParams(location.search),t=q.get("theme"),v=q.get("view"),i=q.get("incidents");if(i)document.documentElement.dataset.incidents=i;if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(v&&!location.hash)history.replaceState(null,"","#"+v)})()</script>`;
+/** The button is far down the page: this tells the lab it is there, and the lab scrolls to it when the switch was just turned on. */
+const SAY_UPDATES = `<script>(function(){var seen=new MutationObserver(function(){if(!document.querySelector(".updates-open"))return;seen.disconnect();parent.postMessage("updates-ready",location.origin)});seen.observe(document.getElementById("app"),{childList:true})})()</script>`;
 
-async function withAddOns(html: string, files: string[] = []): Promise<string> {
-	const parts = await Promise.all(files.map((file) => readFile(join(ROOT, file), 'utf8')));
-	return parts.reduce((page, part, i) => {
-		const at = page.lastIndexOf('</style>');
-		if (at < 0) throw new Error(`The status page has no styles to put ${files[i]} after`);
-		return `${page.slice(0, at)}${part}\n${page.slice(at)}`;
-	}, html);
-}
+/** Puts the framed page in the state its query asks for: `?theme=` from the workbench, `?view=` for the live page's tab. */
+const STATE_SCRIPT = `<script>(function(){var q=new URLSearchParams(location.search),t=q.get("theme"),v=q.get("view");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(v&&!location.hash)history.replaceState(null,"","#"+v)})()</script>`;
 
 /**
  * What ThingsBoard Cloud's checks reach, one list per region. PLACEHOLDER: nobody has told us what is measured for Cloud,
@@ -423,8 +404,12 @@ export async function cloudLiveJson(region: CloudRegion, scenario: Scenario): Pr
 }
 
 export async function stagePage(variant: Variant, scenario: Scenario): Promise<string> {
-	let html = await withAddOns(await readFile(join(ROOT, VARIANTS[variant]), 'utf8'), ADD_ONS[variant]);
+	let html = await readFile(join(ROOT, VARIANTS[variant]), 'utf8');
 	if (scenario === 'loading') html = html.replace(ASKING, '\n');
+	if (variant === 'updates')
+		html = html
+			.replace('var FLAGS = { updates: false }', 'var FLAGS = { updates: true }')
+			.replace('</body>', `${SAY_UPDATES}\n</body>`);
 	// "One line per check" is the same file, with the worker's answers as they are today.
 	const data = `${STAGE}/data/${variant === 'checks' ? 'checks/' : ''}${scenario}`;
 	return html

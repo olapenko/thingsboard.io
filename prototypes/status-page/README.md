@@ -6,9 +6,6 @@ serves it as one HTML file and two JSON files. Nothing here reaches customers un
 | File | What it is |
 | --- | --- |
 | `index.html` | **The primary version: one page, 90 days, a bar per day, an entry per outage.** Self-contained: styles, script and logo inline, as the live page is |
-| `layouts.css` | **For the lab only:** three layouts of the incident list that were not chosen |
-| `ranges.html` | The same page with the live page's 30, 60 or 90 days, kept to compare. A copy as it was on 22 December: later changes go to `index.html` only |
-| `tabs.html` | The same design with the live page's two tabs, kept to compare |
 | `favicon.svg` | The site's favicon, for the worker's `/favicon.svg` |
 | `before/` | The page as the worker served it on 22 December 2026 |
 | `data/` | Its two answers from the same moment, and `reports.json`, which is made up; for the lab |
@@ -42,13 +39,13 @@ incidents are the QA instance's own. To see it, run the lab and open `/internal/
 - The number of incidents and the time zone are in the list's header; "Show … older incidents" is a button across
   the full width under the last day.
 - **The list has no card** (chosen on 22 December): a day's incidents run together and a thin line separates the days.
-  Three other layouts, grey day sections with separate tiles, the same with the day joined, and one card, stay in the
-  lab's "Incidents" switch. Their styles are in `layouts.css`, not in the page.
+  Three other layouts were compared and dropped. Their styles are in the history, as `layouts.css` in `21b29c113`.
 - **The customer's name leads the page**, with "Private Cloud status" in small type above it and the ThingsBoard logo on
   the right; a phone shows only the logo's symbol. The header has no bar, and the banner's title is smaller than the name.
 - **The footer says that the page updates automatically**, so nobody has to reload it during an outage. It names no
   interval: the page asks every 30 seconds, but each check runs only about once a minute.
-- **The theme switch is in the footer**, with the same three choices as on thingsboard.io: System, Light and Dark. System
+- **The theme switch stays in the footer** (moving it to the top was considered and declined on 28 December: the page follows
+  the system, so few people need it), with the same three choices as on thingsboard.io: System, Light and Dark. System
   is the default and follows the device while the page is open.
 - **The time of the last update is in the banner**, with its date, level with the title; on a phone it is under the text. It
   is the time of the data, `generatedAt`, not of the page load, so it also says how old stale data is.
@@ -59,16 +56,16 @@ incidents are the QA instance's own. To see it, run the lab and open `/internal/
   the same, so a link to one service can be sent to someone.
 - Services are grouped as Platform, Transports, Integrations and Components. Where an endpoint stands alone it
   keeps its full name ("CoAP transport"), because CoAP is in two groups.
-- **A service is one label: an icon, its name, and a word only when it is not up** ("MQTT", "Degraded").
-  The same on a phone and on a wide screen, and no column of pills saying "Up". Pointing at the name, or tapping
-  it, lists every check as label, result and detail: "IP address", "Down", the address. A component's tooltip says
-  how many replicas are ready.
-- **A tooltip of a service in trouble opens with since when and for how long.** Disruption and Unavailable are the same
+- **A service is one label: an icon and its name.** The word for a status that is not up ("MQTT", "Degraded") stood
+  beside it until 28 December; the team asked to drop it, because the icon already says there is a problem. The same on a
+  phone and on a wide screen. Pointing at the icon or the name, or tapping it, lists every check as label, result and
+  detail: "IP address", "Down", the address. A component's tooltip says how many replicas are ready.
+- **A tooltip of a service in trouble opens with the status, by name and icon, since when and for how long.** Disruption and Unavailable are the same
   failure, every check down, and only the 2 minutes between them differ. The time comes from the open incident with
   the same severity in `live.json`; without one the line is left out.
 - **"Up" is green and "Down" is red**, always: a check has nothing between them. How bad it is for the service is said in
-  its row, by the icon and by the status word in the same colour. "0 of 6" replicas is red too, "5 of 6" yellow.
-- **Two sets of words, never mixed.** A service has one of the legend's five statuses, in its row as in the banner, the
+  its row by the icon, and by the same icon with its name on the tooltip's first line. "0 of 6" replicas is red too, "5 of 6" yellow.
+- **Two sets of words, never mixed.** A service has one of the legend's five statuses, in its tooltip as in the banner, the
   bars and the incidents: Operational, Degraded, Disruption, Unavailable, No data. A single check, seen only in a
   tooltip, is "Up" or "Down". When one check of several is silent and the rest are up, the service
   still counts as operational and only its tooltip says "No data". The live page shows that in the row, so this is
@@ -142,6 +139,7 @@ notices and incidents by hand. "One line per check" in the lab is the same file 
 - **An entry** has its title, its services and the cause, or the latest update while it lasts. Without a report its
   severity is the title, "Disruption", and the services stay in the grey line. More than three become "9 of 11 services". It says when the outage began and how long it
   took; the end and the seconds are in its window, because a whole range beside the title squeezed it on a tablet.
+- **"Copy link" in the window** copies the address of that incident, without anything after "?". On a phone it is an icon.
 - **An entry opens in a window**, a sheet from the bottom on a phone: cause, impact, follow-up, updates with the newest
   first, and every failure with its own status and duration. Labels and chips share one column, so all the words start on
   one line. An update's chip says how far the work is: grey while nobody knows why (Investigating), blue once they do
@@ -224,9 +222,7 @@ From a review of the code on 22 December 2026.
 
 1. **There are no automated tests.** Adding samples up by day, the month views and the uptime figures are what a customer
    could dispute, and they were checked by scripts that are not kept here. The worker's repository should test them.
-2. **`ranges.html` and `tabs.html` are whole copies**, about 1,200 lines each, and get none of the later fixes. Delete
-   them, `layouts.css` and the "Incidents" switch once nobody compares any more.
-3. **Days and staleness follow the reader's clock**, as on the live page. A clock that is wrong by hours shows "stale" or
+2. **Days and staleness follow the reader's clock**, as on the live page. A clock that is wrong by hours shows "stale" or
    an empty last bar.
 
 ## Open questions
@@ -281,6 +277,10 @@ Not part of this version, and not asked for yet.
      maintenance, a link to the page in it may be enough at first: ask how it is done today.
 2. **An RSS feed** of the same news, for customers who want it in Slack. It stores no personal data. On the page it is one
    quiet link, "Get updates", beside "Recent incidents".
+   - **There is a draft of both on the page, switched off** (`FLAGS.updates`; the lab's "Get updates" switch turns it on):
+     "Get updates" beside "Recent incidents" opens a form with an email, two topics and the feed's address. It shows what a
+     form would take, should the team want one after all. It sends nothing (`askForUpdates`), and `/feed.xml` does not
+     exist. A real one needs the worker to send a link to confirm, keep the addresses and unsubscribe them.
 3. **A login**, for the customers who ask for one.
 
 ## Not solved here
