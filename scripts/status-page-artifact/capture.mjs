@@ -14,7 +14,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SCENARIOS } from '../../src/pages/internal/status-page/_stage.ts';
+import { ANSWERED, SCENARIOS } from '../../src/pages/internal/status-page/_stage.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -106,9 +106,14 @@ const GROUPS = [
 			unavailable: 'Unavailable',
 			mixed: 'Several problems at once',
 			'all-down': 'Everything down',
+			'by-hand': 'Added by the team',
 		},
 	],
-	['Status page trouble', { 'no-data': 'Some checks silent', stale: 'Old data', error: 'Status can’t load' }],
+	['Maintenance', { planned: 'Maintenance planned', maintenance: 'Maintenance now' }],
+	[
+		'Status page trouble',
+		{ 'no-data': 'Some checks silent', stale: 'Old data', loading: 'Loading', error: 'Status can’t load' },
+	],
 ];
 const STATES = GROUPS.flatMap(([, states]) => Object.keys(states));
 if (
@@ -126,11 +131,15 @@ const strip = `<nav class="preview" aria-label="Preview"><a href="index.html">Su
 ).join('')}</select></nav>`;
 const search = (words) => `<meta name="claude:search" content="${words}">`;
 
+// Or "Loading" would turn into "could not be loaded" while somebody looks at it.
+const PATIENCE = ['FETCH_TIMEOUT_MS = 15000', 'FETCH_TIMEOUT_MS = window.previewTimeout'];
+
 /* Private Cloud: the page as it is, with its addresses pointed at the snapshot. */
 {
 	let page = await (await get(`${STAGE}/after/operational.html`)).text();
 	page = must(page, `"${STAGE}/data/operational/live.json"`, '"data/live.json"');
 	page = must(page, `"${STAGE}/data/operational/archive.json?v="`, '"data/archive.json?v="');
+	page = must(page, ...PATIENCE);
 	page = page
 		.replace(/^ *@font-face.*\n/gm, '')
 		.replace(/<link rel="icon"[^>]*>\n?/, '')
@@ -198,8 +207,9 @@ for (const region of [
 		}
 		if (node.nodeName === 'script') {
 			const child = node.childNodes[0];
+			if (child.value.includes('var SEVERITY')) child.value = must(child.value, ...PATIENCE);
 			child.value = ownTheme(child.value)
-				.replace(/"[^"]*\/data\/operational\/live\.json"/, '"data/live.json"')
+				.replace(/"[^"]*\/data\/cloud\/\w+\/operational\/live\.json"/, '"data/live.json"')
 				.replace(/"[^"]*\/data\/operational\/archive\.json\?v="/, '"data/archive.json?v="');
 		}
 	}
@@ -232,17 +242,19 @@ write('css/cloud.css', cloudCss);
 write('css/shell.css', readFileSync(join(HERE, 'shell.css')));
 write('js/data.js', readFileSync(join(HERE, 'data.js')));
 
-/* Every state as the lab answers it, and the two times data.js needs to move them up to now. */
+/* Every state as the lab answers it, one file per page, and the two times data.js needs to move them up to now. */
 {
-	const from = (name) => readFileSync(join(ROOT, `prototypes/status-page/data/${name}.json`), 'utf8');
 	const taken = Date.now();
-	const states = {};
-	for (const id of STATES) if (id !== 'error') states[id] = await (await get(`${STAGE}/data/${id}/live.json`)).json();
-	write(
-		'data/states.json',
-		JSON.stringify({ source: Date.parse(JSON.parse(from('live')).generatedAt), taken, states })
-	);
-	write('data/archive.json', from('archive'));
+	for (const [page, folder] of [
+		['private', ''],
+		['cloud', 'cloud/us/'],
+		['cloud-europe', 'cloud/eu/'],
+	]) {
+		const states = {};
+		for (const { id } of ANSWERED) states[id] = await (await get(`${STAGE}/data/${folder}${id}/live.json`)).json();
+		write(`data/states-${page}.json`, JSON.stringify({ taken, states }));
+	}
+	write('data/archive.json', JSON.stringify(await (await get(`${STAGE}/data/operational/archive.json`)).json()));
 }
 
 const bundle = await build({
@@ -328,5 +340,8 @@ const files = execFileSync('find', [OUT, '-type', 'f'], { encoding: 'utf8' }).tr
 for (const file of files.filter((f) => /\.(html|css|js|json|svg)$/.test(f))) {
 	const bad = readFileSync(file, 'utf8').match(/\/Users\/|localhost|\/internal\/|\.pnpm|iot-private\.(?!example)/);
 	if (bad) throw new Error(`${file} still has "${bad[0]}"`);
+	const inside =
+		/cloud/.test(file) && readFileSync(file, 'utf8').match(/203\.0\.113|iot-private|"(cluster|total|ready)":/);
+	if (inside) throw new Error(`${file} is public and has "${inside[0]}"`);
 }
 console.log(`${files.length} files in ${OUT}`);

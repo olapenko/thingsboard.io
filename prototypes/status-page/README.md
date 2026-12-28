@@ -5,8 +5,7 @@ serves it as one HTML file and two JSON files. Nothing here reaches customers un
 
 | File | What it is |
 | --- | --- |
-| `index.html` | **The primary version: one page, 90 days, a bar per day.** Self-contained: styles, script and logo inline, as the live page is |
-| `outages.js`, `outages.css` | **An add-on for `index.html`, not part of it:** one entry per outage, its report in a window, planned maintenance. The lab puts them into the page |
+| `index.html` | **The primary version: one page, 90 days, a bar per day, an entry per outage.** Self-contained: styles, script and logo inline, as the live page is |
 | `layouts.css` | **For the lab only:** three layouts of the incident list that were not chosen |
 | `ranges.html` | The same page with the live page's 30, 60 or 90 days, kept to compare. A copy as it was on 22 December: later changes go to `index.html` only |
 | `tabs.html` | The same design with the live page's two tabs, kept to compare |
@@ -21,12 +20,16 @@ incidents are the QA instance's own. To see it, run the lab and open `/internal/
 ## What the integration needs
 
 1. **The template.** The instance's name stands in two places, `<title>` ("ACME status") and `.brand-copy` ("ACME").
-2. **No change to the data.** The page reads the same `/live.json` and `/archive.json?v=`, schema version 3.
+2. **Outages, reports and maintenance in the data**, see "What the worker would have to do". Until then the page works on
+   today's `/live.json` and `/archive.json?v=`, schema version 3, with a line per failed check.
    Loading, refreshing, staleness and merging are the live page's own code.
 3. **Fonts.** The site's face is Ubuntu, and the worker's policy blocks every font. To have it, serve
    `/fonts/ubuntu-400.woff2`, `-500` and `-700` (from `@fontsource/ubuntu`, about 95 KB together) and add
    `font-src 'self'`. Without that the page falls back to the system font and still works.
 4. **The favicon**, from this folder.
+5. **Search engines.** The live page tells them nothing: no `robots` tag, no `X-Robots-Tag` header, and `/robots.txt` is a
+   404 (28 December 2026), so a customer's page can be found by name. `index.html` now has `noindex`. The worker should
+   send the header too, for the JSON files.
 
 ## What changed for the reader
 
@@ -43,6 +46,8 @@ incidents are the QA instance's own. To see it, run the lab and open `/internal/
   lab's "Incidents" switch. Their styles are in `layouts.css`, not in the page.
 - **The customer's name leads the page**, with "Private Cloud status" in small type above it and the ThingsBoard logo on
   the right; a phone shows only the logo's symbol. The header has no bar, and the banner's title is smaller than the name.
+- **The footer says that the page updates automatically**, so nobody has to reload it during an outage. It names no
+  interval: the page asks every 30 seconds, but each check runs only about once a minute.
 - **The theme switch is in the footer**, with the same three choices as on thingsboard.io: System, Light and Dark. System
   is the default and follows the device while the page is open.
 - **The time of the last update is in the banner**, with its date, level with the title; on a phone it is under the text. It
@@ -58,6 +63,11 @@ incidents are the QA instance's own. To see it, run the lab and open `/internal/
   The same on a phone and on a wide screen, and no column of pills saying "Up". Pointing at the name, or tapping
   it, lists every check as label, result and detail: "IP address", "Down", the address. A component's tooltip says
   how many replicas are ready.
+- **A tooltip of a service in trouble opens with since when and for how long.** Disruption and Unavailable are the same
+  failure, every check down, and only the 2 minutes between them differ. The time comes from the open incident with
+  the same severity in `live.json`; without one the line is left out.
+- **"Up" is green and "Down" is red**, always: a check has nothing between them. How bad it is for the service is said in
+  its row, by the icon and by the status word in the same colour. "0 of 6" replicas is red too, "5 of 6" yellow.
 - **Two sets of words, never mixed.** A service has one of the legend's five statuses, in its row as in the banner, the
   bars and the incidents: Operational, Degraded, Disruption, Unavailable, No data. A single check, seen only in a
   tooltip, is "Up" or "Down". When one check of several is silent and the rest are up, the service
@@ -110,50 +120,68 @@ Looked at on 22 Dec 2026: GitHub, OpenAI, Claude, Cloudflare, Particle (IoT).
 ## Data for the reports
 
 `data/reports.json` holds what the checks cannot know, as a person would write it: a title, what people noticed, the
-cause, what was done, and updates while it lasted. It also has one planned and one finished maintenance window.
-**All of it is made up**; only the times and the failing checks come from the saved incidents. A report covers a
-whole outage: the 286 incidents are about 50 outages, each seen by several checks. Ten outages have a report, the
-others do not, as would happen in real life.
+cause, what was done, and updates while it lasted. It also has incidents added by hand, and one finished and one planned
+maintenance window. **All of it is made up**; only the times and the failing checks of the numbered reports come from the
+saved incidents. Ten of the 51 outages have a report, the others do not, as would happen in real life.
 
-`index.html` does not read it. `live.json` and `archive.json` are unchanged.
+The page does not read this file. The lab puts it into its `live.json` and `archive.json`, as the worker would; the two
+saved files in `data/` stay as they came.
 
-## The version with outages and reports
+## Outages, reports and maintenance
 
-In the lab as "Outages with reports": `index.html` with `outages.js` and `outages.css` put into it, so the services
-above the list are always the same as in the primary version.
+Part of the primary version since 28 December 2026, when it was settled that the Private Cloud team adds maintenance
+notices and incidents by hand. "One line per check" in the lab is the same file with today's data.
 
 - **One entry per outage.** Failures no more than 5 minutes apart are one outage: 286 incidents become 51 entries. The
   closest two that are really apart are 12 minutes from each other, so the exact limit hardly matters.
+- **Found by the checks or added by hand, in one list.** An incident written by hand takes in the automatic ones of the same
+  time, so nothing is listed twice. It can also be about something no check looks at; its window says that the bars do
+  not show it.
 - **Every outage has a number** that never changes, and `#incident-51` in the address opens it. A link can go into a
   ticket.
-- **An entry** has its title, its services and the cause, or the latest update while it lasts. Without a report the
-  services are its title. More than three services become "9 of 11 services".
+- **An entry** has its title, its services and the cause, or the latest update while it lasts. Without a report its
+  severity is the title, "Disruption", and the services stay in the grey line. More than three become "9 of 11 services". It says when the outage began and how long it
+  took; the end and the seconds are in its window, because a whole range beside the title squeezed it on a tablet.
 - **An entry opens in a window**, a sheet from the bottom on a phone: cause, impact, follow-up, updates with the newest
-  first, and every failure with its own status and duration. Back, Escape, the cross and a click beside it all close it
-  and return to the entry. An outage without a report says so and still lists what failed.
-- **Planned maintenance** stands above the services until it is over, then goes into the list. It is not counted as an
-  incident.
-- If the extra file is late or missing, the page works as `index.html` does.
+  first, and every failure with its own status and duration. Labels and chips share one column, so all the words start on
+  one line. An update's chip says how far the work is: grey while nobody knows why (Investigating), blue once they do
+  (Identified, Monitoring), green when it is over (Resolved). Yellow, orange and red only ever say how bad an outage is.
+  An outage that is not over has a dot and "Ongoing" in that colour. Back, Escape, the cross and a click beside it all close it and return to the entry. An outage without a report
+  says so and still lists what failed.
+- **The banner follows what people write.** An open incident added by hand keeps it from saying "All systems operational"
+  while the checks see nothing. When there is a report, the banner has a button, "View incident", apart from the links to
+  the services. Closing the window returns to that button.
+- **While the page loads there is no banner either.** A grey outline of the page stands in for it, after 0.4 seconds, so a
+  quick answer never shows it. It has no words or status colours, and a screen reader hears "Loading status…".
+- **When nothing could be loaded there is no banner.** The banner is for the platform's status, and a failed load says
+  nothing about it: a plain message on the page, with a button. The page also tries again by itself every 30 seconds.
+- **Planned maintenance** stands above the services until it starts. While it lasts, the banner says "Maintenance in
+  progress" and until when, as long as only the services it names are down; anything else that fails is an outage as
+  usual. Afterwards it goes into the list, and is not counted as an incident.
 
 ### What the worker would have to do
 
-The page does not group anything itself. It reads one more file, `/outages.json`:
+`archive.json` gets the finished outages and maintenance, `live.json` the open ones and the maintenance still to come or
+under way. Both have the same two fields:
 
 ```
-{
-  "outages": [{
-    "id": 51, "severity": "disruption", "startTs": 0, "endTs": 0,
-    "incidents": [{ "check": "mqtt", "source": "probe", "severity": "degraded", "startTs": 0, "endTs": 0 }],
-    "report": { "title": "", "impact": "", "cause": "", "followUp": "", "updates": [{ "ts": 0, "status": "resolved", "text": "" }] }
-  }],
-  "maintenance": [{ "id": "", "title": "", "text": "", "startTs": 0, "endTs": 0, "checks": [{ "check": "login", "source": "probe" }] }]
-}
+"outages": [{
+  "id": 51, "severity": "disruption", "startTs": 0, "endTs": 0,
+  "incidents": [{ "check": "mqtt", "source": "probe", "severity": "degraded", "startTs": 0, "endTs": 0 }],
+  "checks": [{ "check": "tb-web-report", "source": "component" }],
+  "report": { "title": "", "impact": "", "cause": "", "followUp": "", "updates": [{ "ts": 0, "status": "resolved", "text": "" }] }
+}],
+"maintenance": [{ "id": "", "title": "", "text": "", "startTs": 0, "endTs": 0, "checks": [{ "check": "login", "source": "probe" }] }]
 ```
 
-`endTs` is `null` while something is still going on; `report` is `null` when nobody wrote one. The worker groups the
-failures, gives the numbers and **keeps** them: an outage has to have the same number after the ones before it leave the
-90 days. The lab counts from 1 only because its data never changes (`outagesOf` in `_stage.ts` shows the rule). Somebody
-also has to write the reports, and they have to be kept somewhere.
+- `endTs` is `null` while something is still going on. `report` is `null` when nobody wrote one. `incidents` are the failed
+  checks, none if only a person noticed. `checks` are the services a person named, and can be left out.
+- The worker groups the failures, gives the numbers and **keeps** them: an outage has to have the same number after the
+  ones before it leave the 90 days. `written` in `_stage.ts` shows the rules; the lab counts from 1 only because its data
+  never changes.
+- A failure during planned maintenance, of a service it names, belongs to the maintenance and is no outage.
+- An edited report changes `archiveVersion`, or open pages do not fetch it.
+- **The team needs a place to write**, and the reports a place to be kept. Neither exists as far as we know.
 
 ## The version for ThingsBoard Cloud
 
@@ -165,6 +193,12 @@ the same status content. The lab takes that content from `index.html` (`cloudPar
 - **A switch between North America and Europe**, each with an address of its own, because the two can fail apart from each
   other. In the lab a picked state is North America's and Europe stays operational.
 - **The theme switch is the one in the site's footer**, so the page has none.
+- **Its addresses are Cloud's own, and only names our docs already publish**: `thingsboard.cloud`, `mqtt.`, `coap.` and
+  `int.`, with `eu.` for Europe. Which check uses which name is a placeholder (`CLOUD_ENDPOINTS` in `_stage.ts`).
+- **No IP addresses, cluster name or numbers of replicas.** They are left out of the data and not only of the page, because
+  anyone can open `live.json`. Without the numbers a component says "All", "Some" or "None". The IP addresses are no
+  secret, DNS gives them out, but they can change and no customer should connect to one.
+- **The history is the QA instance's**, so the uptime figures are not Cloud's.
 - **"Cloud status" in the footer's bottom row leads here**, on every page and in the docs. In this build it opens the lab's
   page (`FOOTER_STATUS` in `src/data/footer-map.ts`); the link needs the public address before it ships. Main has a newer
   footer, so it goes in there again.
@@ -174,62 +208,82 @@ has to allow requests from thingsboard.io. Its tooltip has to keep clear of the 
 does not run on the Cloud servers, so the page stays up when they are down. The bar's announcement strip still shows above
 an outage; leaving it out on this page needs a setting it does not have.
 
+What it needs that the Private Cloud page does not:
+
+1. **Somebody has to measure Cloud.** We do not know that anything does, and there is no `status.thingsboard.cloud`.
+2. **A public cut of the data**, made by the worker, as above.
+3. **Permission for thingsboard.io to read it.** The worker sends no `Access-Control-Allow-Origin` today.
+4. **A cache in front of it.** `live.json` is `no-store`, so every open page asks the worker every 30 seconds. A public page
+   is busiest during an outage; 15 to 30 seconds of shared cache would hold that.
+5. **LwM2M.** Cloud has `lwm2m.thingsboard.cloud`, and the QA instance has no check for it. The page knows the name.
+6. **A way in that does not depend on this site.** The page is on thingsboard.io, so if the site is down, so is the page.
+
 ## Weak points
 
 From a review of the code on 22 December 2026.
 
-1. **The outages come in a file of their own.** It arrives after the page is drawn, so the list and the maintenance notice
-   can appear a moment late and move what is under them. It is also refreshed apart from the status, so for up to half a
-   minute the banner and the list can disagree. If this version is taken, put finished outages into `archive.json` and
-   the current one, with the maintenance, into `live.json`, and drop `/outages.json`.
-2. **The add-on replaces three functions of the page** (`renderIncidents`, `renderServices`, `render`). That keeps two
-   versions apart in the lab and is no way to ship: if chosen, its code goes into `index.html`.
-3. **There are no automated tests.** Adding samples up by day, the month views and the uptime figures are what a customer
+1. **There are no automated tests.** Adding samples up by day, the month views and the uptime figures are what a customer
    could dispute, and they were checked by scripts that are not kept here. The worker's repository should test them.
-4. **`ranges.html` and `tabs.html` are whole copies**, about 1,200 lines each, and get none of the later fixes. Delete
+2. **`ranges.html` and `tabs.html` are whole copies**, about 1,200 lines each, and get none of the later fixes. Delete
    them, `layouts.css` and the "Incidents" switch once nobody compares any more.
-5. **Days and staleness follow the reader's clock**, as on the live page. A clock that is wrong by hours shows "stale" or
+3. **Days and staleness follow the reader's clock**, as on the live page. A clock that is wrong by hours shows "stale" or
    an empty last bar.
 
 ## Open questions
 
-Reviewed on 28 December 2026. Not asked yet. The ones marked **blocks** change what gets built.
+Reviewed on 28 December 2026. The ones marked **blocks** change what gets built.
 
 For whoever owns the task (Volodymyr Babak):
 
-1. **How does a customer reach the page?** (blocks) The task does not say. A link inside the platform is not enough:
-   when the platform is down, so is the link.
-2. **Should it open without a login?** (blocks) It does today, and its tooltips show server addresses.
-3. **Do we want outages with reports?** (blocks) If so, who writes them, how soon after an outage, and who announces
-   planned maintenance?
-4. **Does our uptime match the SLA's?** Private Cloud has one in its contracts: 99.9% on Launch and Growth, 99.95% on Scale
+Settled on 28 December 2026: each customer has a page of its own that does not depend on their cluster, and gets the link
+during onboarding; it opens without a login, which may come later for those who ask; the team adds maintenance and
+incidents by hand; ThingsBoard Cloud is not part of this task, and whether it gets a page is being discussed.
+
+1. **Does an incident added by hand count in the uptime?** Now it does not, and the bars stay green for that day.
+2. **Does our uptime match the SLA's?** Private Cloud has one in its contracts: 99.9% on Launch and Growth, 99.95% on Scale
    and Enterprise (Trust Center on main; the formula and exclusions are in the Private Cloud SLA). Does planned
    maintenance count, and is cutting instead of rounding right? 99.996% reads 99.99% here, so "100%" means no failed check.
    ThingsBoard Cloud has no published commitment.
-5. **Should a failure of under a second count?** On the QA instance 189 of the 286 failures were that short, and each one
-   colours its whole day. About two thirds of the coloured bars have nothing longer behind them. Showing them is honest, and it
-   makes a healthy service look shaky.
-6. **What should a customer be able to do from the page during an outage?** All five pages we compared with let people
-   subscribe to updates; a link to support would help too.
-7. **Should ThingsBoard Cloud have the same page, public and linked from the website?** Proposed by Oleksii, since the
-   site sells Cloud. The pricing FAQ (`src/data/pricing/faq/tb-cloud.ts`) already says a status page is in progress. To
-   settle: who owns it, whether Cloud is measured the same way, and one page or one per region. This page does not wait
-   for the answer.
+3. **Should a single failed check count?** On the QA instance 189 of the 286 failures were one check, with the same start
+   and end, and each one colours its whole day. Checks run about once a minute, so the real length is unknown. About two
+   thirds of the coloured bars have nothing longer behind them. Showing them is honest, and it makes a healthy service
+   look shaky.
+4. **Should the page have a link to support?** Somebody who opens it during an outage has nothing to do there but read.
+   Subscribing to updates is under "Proposals for later".
 
 For the worker's team (Andrii Ponomarov):
 
 1. **Where is the worker's code, and who puts the page in?** (blocks) We did not find the repository.
-2. **Can the status system group failures into outages,** give each a number that never changes, and store reports and
-   maintenance? (blocks the version with outages) See "What the worker would have to do".
-3. **Whose overall status counts?** The page works it out from the checks it shows, so it always agrees with them.
+2. **Where do the checks run from?** (blocks) If it is inside the customer's cluster, a complete outage stops the checks
+   too: the page keeps its last status for up to 10 minutes and then turns grey, "No current data", and never says
+   "Unavailable". Checks from outside also catch DNS, certificate and network failures.
+3. **Where will the team write incidents and maintenance, and can the worker group failures,** give each outage a number
+   that never changes, and store the reports? (blocks) See "What the worker would have to do".
+4. **Whose overall status counts?** The page works it out from the checks it shows, so it always agrees with them.
    `live.json` has its own `overall`; the two should use one rule.
-4. **When one check of a service is silent and the others are up, is the service operational?** We say yes and show "No
+5. **When one check of a service is silent and the others are up, is the service operational?** We say yes and show "No
    data" only in the tooltip. The live page shows it in the row.
-5. **Is every incident in `live.json` still going on?** We show them all as "Ongoing" and take the archive as closed.
-6. **Can the worker serve three font files** and allow them in its policy? Without them the page uses the system font.
-7. **Will there be new checks?** One that `SERVICES` does not list shows its own name, under "Other".
+6. **Is every incident in `live.json` still going on?** We show them all as "Ongoing" and take the archive as closed.
+7. **Can the worker serve three font files** and allow them in its policy? Without them the page uses the system font.
+8. **Will there be new checks?** One that `SERVICES` does not list shows its own name, under "Other".
+
+## Proposals for later
+
+Not part of this version, and not asked for yet.
+
+1. **Updates by email.** Nobody opens a status page four days before planned maintenance, and all five pages we compared
+   with let people subscribe.
+   - No sign-up form: every customer has a page of their own, so the team can collect one or two addresses during
+     onboarding, along with giving the link. A form would need confirmation, unsubscribing and storage for personal data.
+   - Only what a person writes is sent: planned maintenance, incidents with a report, and their updates. The checks alone
+     send nothing. On the QA instance they found 51 outages in 90 days, most under 2 minutes.
+   - It needs the place where the team writes incidents and maintenance. If customers already get an email before
+     maintenance, a link to the page in it may be enough at first: ask how it is done today.
+2. **An RSS feed** of the same news, for customers who want it in Slack. It stores no personal data. On the page it is one
+   quiet link, "Get updates", beside "Recent incidents".
+3. **A login**, for the customers who ask for one.
 
 ## Not solved here
 
-- **In `index.html` one outage reads as many incidents, and none says why.** The version with outages solves both, once the
-  worker groups them and someone writes the reports.
+- **Where the team writes.** The page shows reports, incidents added by hand and maintenance, but there is no form or tool
+  for entering them.

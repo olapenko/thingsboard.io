@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { CloudRegion } from '@util/cloud-regions';
 
 /**
  * THE STATUS PAGE'S STAGE. The page is not part of this site: a Cloudflare worker serves it as one
@@ -13,16 +14,16 @@ export const STAGE = '/internal/status-page/stage';
 export const VARIANTS = {
 	before: 'before/index.html',
 	after: 'index.html',
-	outages: 'index.html',
+	checks: 'index.html',
 	ranges: 'ranges.html',
 	tabs: 'tabs.html',
 } as const;
 export type Variant = keyof typeof VARIANTS;
 
-/** What the lab puts into a variant's page: styles at the end of its own, scripts just before it starts loading. */
+/** What the lab puts into a variant's page: styles, at the end of its own. */
 const ADD_ONS: Partial<Record<Variant, string[]>> = {
 	after: ['layouts.css'],
-	outages: ['layouts.css', 'outages.css', 'outages.js'],
+	checks: ['layouts.css'],
 };
 
 /** The incident list's layouts, in the order the lab offers them; the first is the page's default. */
@@ -40,12 +41,19 @@ export const SCENARIOS = [
 	{ id: 'unavailable', label: 'Unavailable' },
 	{ id: 'mixed', label: 'Several problems' },
 	{ id: 'all-down', label: 'Everything down' },
+	{ id: 'by-hand', label: 'Added by hand' },
+	{ id: 'planned', label: 'Maintenance planned' },
+	{ id: 'maintenance', label: 'Maintenance now' },
 	{ id: 'no-data', label: 'No data' },
 	{ id: 'stale', label: 'Stale' },
 	{ id: 'quiet', label: 'No incidents' },
+	{ id: 'loading', label: 'Loading' },
 	{ id: 'error', label: 'Load error' },
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number]['id'];
+/** The states with an answer. While loading nothing is asked for, and a failed load finds no file. */
+export const ANSWERED = SCENARIOS.filter((s) => s.id !== 'loading' && s.id !== 'error');
+const ASKING = '\nloadData();\nsetInterval(loadData, 30000);\n';
 
 interface Point {
 	timestamp: string;
@@ -63,6 +71,7 @@ interface Incident {
 	severity: string;
 }
 interface Live {
+	cluster?: string;
 	generatedAt: string;
 	archiveVersion: string;
 	overall: { status: string; color: string };
@@ -71,13 +80,20 @@ interface Live {
 		{
 			currentStatus: string;
 			current: Point;
-			latestEndpoints: { isSuccess: boolean; isReporting: boolean; latencyMs: number | null; lastChecked: string }[];
+			latestEndpoints: {
+				endpoint: string;
+				cluster?: string;
+				isSuccess: boolean;
+				isReporting: boolean;
+				latencyMs: number | null;
+				lastChecked: string;
+			}[];
 		}
 	>;
 	components: {
 		component: string;
-		ready: number;
-		total: number;
+		ready?: number;
+		total?: number;
 		isReporting: boolean;
 		isOperational: boolean;
 		status: string;
@@ -86,12 +102,18 @@ interface Live {
 		current: Point;
 	}[];
 	incidents: Incident[];
+	/** The ones still going on, and the work under way or still to come. The worker has neither today. */
+	outages?: Outage[];
+	maintenance?: Maintenance[];
 }
 interface Archive {
 	version: string;
 	protocols: Record<string, Point[]>;
 	components: Record<string, Point[]>;
 	incidents: Incident[];
+	/** The finished ones. */
+	outages?: Outage[];
+	maintenance?: Maintenance[];
 }
 
 const MINUTE = 60_000;
@@ -105,7 +127,8 @@ const historyShift = (live: Live) => Math.floor((Date.now() - Date.parse(live.ge
 const versionOf = (live: Live, scenario: Scenario) =>
 	`${live.archiveVersion}-${historyShift(live) / PERIOD}-${scenario}`;
 
-export async function liveJson(scenario: Scenario): Promise<Live> {
+/** The worker's answer as it is today, without outages. */
+export async function checksLiveJson(scenario: Scenario): Promise<Live> {
 	const live = await load<Live>('live.json');
 	const version = versionOf(live, scenario);
 	const shift = historyShift(live);
@@ -142,8 +165,10 @@ export async function liveJson(scenario: Scenario): Promise<Live> {
 		for (const name of components) {
 			const c = live.components.find((x) => x.component === name)!;
 			c.status = c.currentStatus = c.current.status = severity;
+			c.current.successPercentage = 96;
+			c.current.successTotal = 96 * c.current.sampleCount;
 			c.isOperational = false;
-			c.ready = severity === 'degraded' ? c.total - 1 : 0;
+			c.ready = severity === 'degraded' ? c.total! - 1 : 0;
 			open(name, 'component');
 		}
 		live.overall = { status: severity[0].toUpperCase() + severity.slice(1), color: live.overall.color };
@@ -164,6 +189,8 @@ export async function liveJson(scenario: Scenario): Promise<Live> {
 			Object.keys(live.protocols),
 			live.components.map((c) => c.component)
 		);
+	// The update takes the core down, and what needs it goes with it.
+	if (scenario === 'maintenance') fail('unavailable', 6, ['login', 'ws', 'mqtt'], ['tb-core']);
 	if (scenario === 'no-data') {
 		live.protocols.ws.latestEndpoints.forEach((e) => (e.isReporting = false));
 		live.components.find((c) => c.component === 'tb-web-report')!.isReporting = false;
@@ -171,7 +198,7 @@ export async function liveJson(scenario: Scenario): Promise<Live> {
 	return live;
 }
 
-export async function archiveJson(scenario: Scenario): Promise<Archive> {
+export async function checksArchiveJson(scenario: Scenario): Promise<Archive> {
 	const [live, archive] = await Promise.all([load<Live>('live.json'), load<Archive>('archive.json')]);
 	const shift = historyShift(live);
 	archive.version = versionOf(live, scenario);
@@ -198,7 +225,7 @@ interface Report {
 	followUp: string | null;
 	updates: Update[];
 }
-/** Every failure of one outage, however many checks saw it. Its number is given once and never changes. */
+/** One outage: every failure that belongs to it, or none if only a person noticed. Its number is given once and stays. */
 interface Outage {
 	id: number;
 	severity: string;
@@ -206,6 +233,8 @@ interface Outage {
 	/** `null` while it is still going on, for the outage and for each failure in it. */
 	endTs: number | null;
 	incidents: (Omit<Incident, 'endTs'> & { endTs: number | null })[];
+	/** The services a person named. */
+	checks?: Pick<Incident, 'check' | 'source'>[];
 	report: Report | null;
 }
 interface Maintenance {
@@ -216,11 +245,20 @@ interface Maintenance {
 	checks: Pick<Incident, 'check' | 'source'>[];
 	text: string;
 }
-type Ago<T extends { ts: number }> = Omit<T, 'ts'> & { minutesAgo: number };
+type Written = Report & Required<Pick<Outage, 'severity' | 'checks'>>;
+type Started<T extends { updates: Update[] }> = Omit<T, 'updates'> & {
+	updates: (Omit<Update, 'ts'> & { minutesAgo: number })[];
+};
 interface ReportsFile {
 	reports: (Report & { outage: number })[];
-	open: Partial<Record<Scenario, Omit<Report, 'updates'> & { updates: Ago<Update>[] }>>;
-	maintenance: (Omit<Maintenance, 'startTs' | 'endTs'> & { startsInMinutes: number; minutes: number })[];
+	byHand: (Written & { startTs: number; endTs: number })[];
+	open: Partial<Record<Exclude<Scenario, 'by-hand'>, Started<Report>>> & {
+		'by-hand': Started<Written> & { minutesAgo: number };
+	};
+	maintenance: {
+		past: Maintenance[];
+		planned: Omit<Maintenance, 'startTs' | 'endTs'> & { startsInMinutes: number; minutes: number };
+	};
 }
 
 /** Failures this close together are one outage. The closest two that are really apart are 12 minutes from each other. */
@@ -247,41 +285,93 @@ function outagesOf(closed: Incident[], open: Incident[]): Outage[] {
 }
 
 /**
- * What the worker would have to add: the outages with their numbers, the reports by number, planned maintenance.
- * The reports and the maintenance are MADE UP. Only the `outages` variant reads this.
+ * What the worker would have to add: the outages with their numbers, the reports, planned maintenance. The reports and
+ * the maintenance are MADE UP. An incident written by hand takes in the automatic ones of the same time, so that nothing
+ * is listed twice.
  */
-export async function outagesJson(scenario: Scenario): Promise<{ outages: Outage[]; maintenance: Maintenance[] }> {
+async function written(scenario: Scenario) {
 	const [saved, live, archive, file] = await Promise.all([
 		load<Live>('live.json'),
-		liveJson(scenario),
-		archiveJson(scenario),
+		checksLiveJson(scenario),
+		checksArchiveJson(scenario),
 		load<ReportsFile>('reports.json'),
 	]);
 	const shift = historyShift(saved);
 	const now = Date.now();
-	const nextHour = Math.ceil(now / (60 * MINUTE)) * 60 * MINUTE;
-	const outages = outagesOf(archive.incidents, live.incidents);
+	const thisHour = Math.floor(now / (60 * MINUTE)) * 60 * MINUTE;
+	const ago = ({ minutesAgo, ...u }: Started<Report>['updates'][number]): Update => ({
+		...u,
+		ts: Math.floor(now / MINUTE - minutesAgo) * MINUTE,
+	});
+
+	let closed = outagesOf(archive.incidents, []);
+	let id = closed.length;
 	for (const { outage: id, ...report } of file.reports) {
-		const outage = outages.find((o) => o.id === id);
+		const outage = closed.find((o) => o.id === id);
 		if (outage) outage.report = { ...report, updates: report.updates.map((u) => ({ ...u, ts: u.ts + shift })) };
 	}
-	const current = outages.find((o) => o.endTs === null);
-	const written = file.open[scenario];
-	if (current && written) {
-		current.report = {
-			...written,
-			updates: written.updates.map(({ minutesAgo, ...u }) => ({ ...u, ts: now - minutesAgo * MINUTE })),
-		};
+	if (scenario !== 'quiet')
+		for (const { severity, checks, startTs, endTs, updates, ...report } of file.byHand) {
+			const from = startTs + shift;
+			const to = endTs + shift;
+			const within = closed.filter((o) => o.startTs <= to && o.endTs! >= from);
+			closed = closed.filter((o) => !within.includes(o));
+			closed.push({
+				id: ++id,
+				severity,
+				startTs: from,
+				endTs: to,
+				checks,
+				incidents: within.flatMap((o) => o.incidents),
+				report: { ...report, updates: updates.map((u) => ({ ...u, ts: u.ts + shift })) },
+			});
+		}
+
+	const { planned, past } = file.maintenance;
+	const { startsInMinutes, minutes, ...work } = planned;
+	const maintenance: Maintenance[] =
+		scenario === 'planned'
+			? [
+					{
+						...work,
+						startTs: thisHour + startsInMinutes * MINUTE,
+						endTs: thisHour + (startsInMinutes + minutes) * MINUTE,
+					},
+				]
+			: scenario === 'maintenance'
+				? [{ ...work, startTs: thisHour, endTs: thisHour + 120 * MINUTE }]
+				: [];
+
+	// What goes down during planned work belongs to the work and is no outage.
+	const open = scenario === 'maintenance' ? [] : outagesOf([], live.incidents);
+	for (const outage of open) outage.id = ++id;
+	const story = scenario === 'by-hand' ? undefined : file.open[scenario];
+	if (open[0] && story) open[0].report = { ...story, updates: story.updates.map(ago) };
+	if (scenario === 'by-hand') {
+		const { severity, checks, minutesAgo, updates, ...report } = file.open['by-hand'];
+		open.push({
+			id: id + 1,
+			severity,
+			startTs: Math.floor(now / MINUTE - minutesAgo) * MINUTE,
+			endTs: null,
+			checks,
+			incidents: [],
+			report: { ...report, updates: updates.map(ago) },
+		});
 	}
 	return {
-		outages,
-		maintenance: file.maintenance.map(({ startsInMinutes, minutes, ...m }) => ({
-			...m,
-			startTs: nextHour + startsInMinutes * MINUTE,
-			endTs: nextHour + (startsInMinutes + minutes) * MINUTE,
-		})),
+		live: { ...live, outages: open, maintenance },
+		archive: {
+			...archive,
+			outages: closed,
+			maintenance:
+				scenario === 'quiet' ? [] : past.map((m) => ({ ...m, startTs: m.startTs + shift, endTs: m.endTs + shift })),
+		},
 	};
 }
+
+export const liveJson = async (scenario: Scenario): Promise<Live> => (await written(scenario)).live;
+export const archiveJson = async (scenario: Scenario): Promise<Archive> => (await written(scenario)).archive;
 
 /** Puts the framed page in the state its query asks for: `?theme=` from the workbench, `?view=` for the tab, `?incidents=` for the list's layout. */
 const STATE_SCRIPT = `<script>(function(){var q=new URLSearchParams(location.search),t=q.get("theme"),v=q.get("view"),i=q.get("incidents");if(i)document.documentElement.dataset.incidents=i;if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(v&&!location.hash)history.replaceState(null,"","#"+v)})()</script>`;
@@ -289,20 +379,57 @@ const STATE_SCRIPT = `<script>(function(){var q=new URLSearchParams(location.sea
 async function withAddOns(html: string, files: string[] = []): Promise<string> {
 	const parts = await Promise.all(files.map((file) => readFile(join(ROOT, file), 'utf8')));
 	return parts.reduce((page, part, i) => {
-		const before = files[i].endsWith('.css') ? '</style>' : 'loadData();\nsetInterval(loadData';
-		const at = page.lastIndexOf(before);
-		if (at < 0) throw new Error(`The status page has no "${before}" to put ${files[i]} before`);
+		const at = page.lastIndexOf('</style>');
+		if (at < 0) throw new Error(`The status page has no styles to put ${files[i]} after`);
 		return `${page.slice(0, at)}${part}\n${page.slice(at)}`;
 	}, html);
 }
 
+/**
+ * What ThingsBoard Cloud's checks reach, one list per region. PLACEHOLDER: nobody has told us what is measured for Cloud,
+ * or whether anything is. The host names are the ones our docs give to customers (`src/data/hosts.ts`, and `int.` in the
+ * CoAP integration guide), so a public page can show them. Which check uses which of them is our guess.
+ */
+const CLOUD_ENDPOINTS: Record<string, (host: string) => string[]> = {
+	login: (host) => [`${host}:443/api/auth/login`],
+	ws: (host) => [`${host}:443`],
+	mqtt: (host) => [`mqtt.${host}:1883`, `mqtt.${host}:8883`],
+	https: (host) => [`${host}:443`],
+	coap: (host) => [`coap.${host}:5683`],
+	ihttp: (host) => [`${host}:443`],
+	icoap: (host) => [`int.${host}:5683`],
+};
+
+/**
+ * `live.json` for the public page. Anyone can open the file itself, so what the page must not show is not in it: no IP
+ * addresses, no cluster name and no numbers of replicas. The measurements are still the QA instance's, not Cloud's.
+ */
+export async function cloudLiveJson(region: CloudRegion, scenario: Scenario): Promise<Live> {
+	const live = await liveJson(scenario);
+	delete live.cluster;
+	for (const [name, p] of Object.entries(live.protocols)) {
+		const checks = p.latestEndpoints;
+		p.latestEndpoints = CLOUD_ENDPOINTS[name](region.host).map((endpoint, i) => {
+			const check = { ...(checks[i] ?? checks[0]), endpoint };
+			delete check.cluster;
+			return check;
+		});
+	}
+	for (const c of live.components) {
+		delete c.ready;
+		delete c.total;
+	}
+	return live;
+}
+
 export async function stagePage(variant: Variant, scenario: Scenario): Promise<string> {
-	const html = await withAddOns(await readFile(join(ROOT, VARIANTS[variant]), 'utf8'), ADD_ONS[variant]);
-	const data = `${STAGE}/data/${scenario}`;
+	let html = await withAddOns(await readFile(join(ROOT, VARIANTS[variant]), 'utf8'), ADD_ONS[variant]);
+	if (scenario === 'loading') html = html.replace(ASKING, '\n');
+	// "One line per check" is the same file, with the worker's answers as they are today.
+	const data = `${STAGE}/data/${variant === 'checks' ? 'checks/' : ''}${scenario}`;
 	return html
 		.replace('"/live.json"', `"${data}/live.json"`)
 		.replace('"/archive.json?v="', `"${data}/archive.json?v="`)
-		.replace("'/outages.json'", `'${data}/outages.json'`)
 		.replace(/"\/favicon\.svg[^"]*"/, '"/favicon.svg"')
 		.replaceAll('/fonts/ubuntu-', `${STAGE}/fonts/ubuntu-`)
 		.replace('<style>', `${STATE_SCRIPT}\n<style>`);
@@ -314,7 +441,10 @@ export async function stagePage(variant: Variant, scenario: Scenario): Promise<s
  * held to its content (`.status`) and to its tooltip, which stands on <body> and gets a wrapper there: a scoped rule does
  * not reach the element its scope starts at. The tooltip also has to keep clear of the site's bar, which stays on screen.
  */
-export async function cloudParts(scenario: Scenario): Promise<{ css: string; content: string; script: string }> {
+export async function cloudParts(
+	region: CloudRegion,
+	scenario: Scenario
+): Promise<{ css: string; content: string; script: string }> {
 	const html = await readFile(join(ROOT, VARIANTS.after), 'utf8');
 	const between = (from: string, to: string) => {
 		const start = html.indexOf(from);
@@ -339,13 +469,20 @@ export async function cloudParts(scenario: Scenario): Promise<{ css: string; con
 	let script = between('<script>\nvar SEVERITY', '</script>').slice('<script>'.length);
 	// Its theme switch goes with its footer.
 	script = swap(script, /\/\/ System is what a reader has[\s\S]*?(?=\/\/ The rows change shape)/, '');
-	script = swap(script, '"/live.json"', `"${data}/live.json"`);
+	if (scenario === 'loading') script = swap(script, ASKING, '\n');
+	script = swap(script, '"/live.json"', `"${STAGE}/data/cloud/${region.id}/${scenario}/live.json"`);
 	script = swap(script, '"/archive.json?v="', `"${data}/archive.json?v="`);
 
 	script = swap(
 		script,
 		'document.body.appendChild(el("div", { className: "tip"',
 		'document.body.appendChild(el("div", { className: "status-tip" })).appendChild(el("div", { className: "tip"'
+	);
+
+	script = swap(
+		script,
+		'document.body.appendChild(reportWindow)',
+		'document.body.appendChild(el("div", { className: "status-tip" })).appendChild(reportWindow)'
 	);
 
 	script = swap(
