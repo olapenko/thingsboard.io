@@ -3,7 +3,7 @@ import { productsSubmenu } from '@data/navigation';
 import { FOOTER_ECOSYSTEM, FOOTER_PLATFORMS } from '@data/footer-map';
 import { menuBadgeOf, tileOf, type ProductTile } from '@data/product-badges';
 import { homeProducts } from '@data/homeProducts';
-import { homeEcosystem, type EcosystemItem } from '@data/homeEcosystem';
+import { homeEcosystem } from '@data/homeEcosystem';
 import { installProducts } from '@data/installationsHub';
 import { CONSERVATIVE_ADDON_MARKS } from '@data/pricing-page';
 import { DOCS_HUB_ECOSYSTEM, DOCS_HUB_PLATFORMS } from '@data/docs-hub';
@@ -26,14 +26,13 @@ import {
  * shows up in a matrix's `unmatched` rather than being dropped.
  */
 
-export type Row = Exclude<ProductId, 'thingsboard' | 'agent' | 'other'> | 'cli' | 'offline';
+export type Row = Exclude<ProductId, 'thingsboard' | 'agent' | 'other'> | 'offline';
 
 export const ROWS: { id: Row; label: string }[] = [
 	...PRODUCTS.filter((p) => !['thingsboard', 'agent', 'other'].includes(p.id)).map((p) => ({
 		id: p.id as Row,
 		label: p.label,
 	})),
-	{ id: 'cli', label: 'ThingsBoard CLI' },
 	{ id: 'offline', label: 'Offline Mode (add-on)' },
 ];
 
@@ -68,29 +67,35 @@ export const glyphWord = (m: Pick<MarkSpec, 'logo' | 'product' | 'icon'>) =>
 
 export const markGlyph = (src: string): Pick<MarkSpec, 'logo' | 'product' | 'icon'> => {
 	if (src.startsWith('tabler:')) return { icon: src };
+	// The logo's other two names: its glyph in `src/icons`, and the file the installations page draws.
+	if (src === 'thingsboard-mark' || src === '/images/pricing/thingsboard-icon.svg') return { logo: 'thingsboard' };
 	const name = markBySrc(src);
 	if (name === 'thingsboard') return { logo: 'thingsboard' };
 	if (name) return { product: name };
 	return {};
 };
 
-/** `EcosystemCard`'s tile, worked out as that component does it (its frontmatter, 2026-10-23). */
-export function ecosystemCell(
-	item: Pick<EcosystemItem, 'name' | 'icon' | 'accent' | 'filled'> & { badgeFill?: string }
-): Extract<Cell, { kind: 'mark' }> {
-	const trial = item.filled === true ? {} : item.filled || null;
-	const markSrc = trial?.icon ?? item.icon;
-	const glyph = markGlyph(markSrc);
-	const fill: Fill = item.badgeFill || (trial && (trial.bg ?? item.accent) !== '#ffffff') ? 'solid' : 'white';
-	const accent = item.badgeFill ?? trial?.bg ?? item.accent;
-	const inked = !!trial && fill === 'white';
-	const ink = inked ? (trial?.ink ?? '#ffffff') : undefined;
+/**
+ * A homepage card's tile, as the page draws it: a deployment's logo white on its fill
+ * (`ProductChoiceCard`), the ecosystem's artwork or glyph on white (`EcosystemCard`), where the
+ * platform's own mark stays in ink rather than the product's colour.
+ */
+export function ecosystemCell(item: {
+	name: string;
+	icon?: string;
+	accent?: string;
+	badgeFill?: string;
+}): Extract<Cell, { kind: 'mark' }> {
+	const glyph = markGlyph(item.icon ?? 'thingsboard-mark');
+	const fill: Fill = item.badgeFill ? 'solid' : 'white';
+	const accent = item.badgeFill ?? item.accent;
+	const ink = !item.badgeFill && glyph.logo ? 'var(--color-text)' : undefined;
 	return {
 		kind: 'mark',
 		name: item.name,
-		mark: { size: 72, fill, accent, lift: true, tone: inked ? 'knockout' : undefined, ...glyph },
+		mark: { size: 72, fill, accent, lift: true, tone: ink ? 'knockout' : undefined, ...glyph },
 		ink,
-		caption: `${fill} · ${glyphWord(glyph)} · ${ink ?? accent}`,
+		caption: `${fill} · ${glyphWord(glyph)} · ${ink ? 'ink' : accent}`,
 	};
 }
 
@@ -139,7 +144,7 @@ export const NEW_SURFACES: Surface[] = [
 	{
 		id: 'home',
 		label: 'Homepage cards',
-		source: 'data/homeProducts.ts · homeEcosystem.ts · EcosystemCard.astro',
+		source: 'data/homeProducts.ts · homeEcosystem.ts · ProductChoiceCard.astro · EcosystemCard.astro',
 		note: 'Mark 72, lifted. The two products solid in their badge fill; the ecosystem its artwork on white, or a glyph.',
 		cells: [...homeProducts.map((p) => ecosystemCell(p)), ...homeEcosystem.map((e) => ecosystemCell(e))],
 	},
@@ -149,7 +154,7 @@ export const NEW_SURFACES: Surface[] = [
 		source: 'data/installationsHub.ts · pages/installations',
 		note: 'Mark 72 (64 in one column): a platform solid in its fill, the rest their artwork on white.',
 		cells: installProducts.map((p): Cell => {
-			const g = markGlyph(p.icon);
+			const g = markGlyph(p.icon.src);
 			const fill: Fill = p.badgeFill ? 'solid' : 'white';
 			const accent = p.badgeFill ?? p.accent;
 			return {

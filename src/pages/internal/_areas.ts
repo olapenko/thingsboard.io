@@ -1,13 +1,13 @@
 import { CHROME, chromeHref } from '@root/pages/internal/_chrome';
 import { DESIGN, designHref } from '@root/pages/internal/_design';
-import { HOME_COMPOSITIONS, compositionHref } from '@data/home-compositions';
+import { HOME_COMPOSITIONS, compositionHref } from '@root/pages/internal/homepages/_orders/data/home-compositions';
 
 /**
  * The internal pages' structure, in one place: the areas the floating island links to, and the
  * pages each area's top bar shows as tabs.
  *
  * - HOMEPAGES: the homepage's running orders, each the real page with a different order between
- *   its hero and its bookend (`data/home-compositions.ts`). The shipping one is `/` itself.
+ *   its hero and its bookend (`homepages/_orders/`). The shipping one is `/` itself.
  * - CHROME: the frame every page shares — header, footer, cookie notice, chat — one workbench page
  *   per part (`_chrome.ts`).
  * - DESIGN SYSTEM: what the redesigned pages are built from, one page per layer of it — Foundations

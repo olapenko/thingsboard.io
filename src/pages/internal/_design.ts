@@ -1,4 +1,8 @@
-import { HOME_COMPOSITIONS, compositionHref, isShipping } from '@data/home-compositions';
+import {
+	HOME_COMPOSITIONS,
+	compositionHref,
+	isShipping,
+} from '@root/pages/internal/homepages/_orders/data/home-compositions';
 
 /**
  * THE DESIGN SYSTEM: what the redesigned pages are built from, as four pages that read in the order

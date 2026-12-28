@@ -108,6 +108,7 @@ export type ProductId =
 	| 'trendz'
 	| 'mobile'
 	| 'iot-hub'
+	| 'cli'
 	| 'license'
 	| 'agent'
 	| 'other';
@@ -130,6 +131,7 @@ export const PRODUCTS: Product[] = [
 	{ id: 'trendz', label: 'Trendz Analytics' },
 	{ id: 'mobile', label: 'Mobile Application' },
 	{ id: 'iot-hub', label: 'IoT Hub' },
+	{ id: 'cli', label: 'ThingsBoard CLI' },
 	{ id: 'license', label: 'License Server' },
 	{ id: 'agent', label: 'ThingsBoard Agent' },
 	{ id: 'other', label: 'Unsorted', note: 'In a swept folder, and matched to no product by its name.' },
@@ -145,6 +147,7 @@ const BY_NAME: [RegExp, ProductId][] = [
 	[/tbmq/, 'tbmq'],
 	[/trendz/, 'trendz'],
 	[/iot-hub/, 'iot-hub'],
+	[/(^|-)cli\b/, 'cli'],
 	[/license/, 'license'],
 	[/tb-agent/, 'agent'],
 	[/thingsboard[-_](logo|mark)|tb-logo|badge-thingsboard|favicon|logo-fade/, 'thingsboard'],
@@ -163,6 +166,7 @@ export const OG_PRODUCT: Record<keyof typeof ICONS, ProductId> = {
 	gateway: 'gateway',
 	license: 'license',
 	'iot-hub': 'iot-hub',
+	cli: 'cli',
 };
 
 export interface LogoSource {

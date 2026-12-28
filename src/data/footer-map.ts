@@ -67,7 +67,7 @@ export const FOOTER_ECOSYSTEM: FooterProduct[] = [
 	{
 		name: 'ThingsBoard CLI',
 		line: 'For AI coding agents',
-		href: '/docs/pe/user-guide/cli/',
+		href: '/docs/cli/',
 	},
 	{
 		name: 'Edge',
@@ -196,6 +196,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
 		title: 'Company',
 		links: [
 			{ label: 'About us', href: '/company/' },
+			{ label: 'Trust Center', href: '/trust-center/' },
 			{ label: 'Blog', href: '/blog/' },
 			{ label: 'Media kit', href: '/mediakit/' },
 			{ label: 'Careers', href: CAREERS_URL, external: true },
@@ -216,22 +217,6 @@ export const FOOTER_SOCIAL = [
 	{ icon: 'simple-icons:youtube', name: 'YouTube' },
 	{ icon: 'simple-icons:linkedin', name: 'LinkedIn' },
 	{ icon: 'simple-icons:github', name: 'GitHub' },
-];
-
-/**
- * The bottom line's legal links: the ones that apply to anyone on any page. There is no site-wide
- * terms or privacy page, so the pair is Cloud's — the service most readers sign up for — and the
- * cookie policy is the site's own (the cookie banner links it too). Named as Cloud's, not as plain
- * "Terms" and "Privacy": they cover the service, and a reader of this site is not only a Cloud user.
- *
- * Left to their own pages: the DPA (both Cloud terms pages link it), the License agreement and the
- * On-premises EULA (paid-licence documents; the On-premises page and the License Portal carry them),
- * the EU Cloud pair, and the Community Grant agreement.
- */
-export const FOOTER_LEGAL: FooterLink[] = [
-	{ label: 'Cloud terms of use', href: '/products/paas/terms-of-use/' },
-	{ label: 'Cloud privacy policy', href: '/products/paas/privacy-policy/' },
-	{ label: 'Cookie policy', href: '/cookie-policy/' },
 ];
 
 /**

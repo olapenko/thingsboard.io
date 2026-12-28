@@ -67,6 +67,23 @@ The running orders are back (`/internal/homepages/` and the island's switch on e
 rebuilt on this branch's `_Workbench` from the archive's `_VisualPage` / `_Variant` pages now that
 their components are on `handoff`.
 
+## The November sync
+
+On 28 Dec 2026 `lab` took `feat/sync-main-nov` (63e20f4fb): `handoff` merged with main as of 11 November
+(cc42e684e), plus five commits on it. What it changed here:
+
+- **`/` is main's homepage.** Main ported order C in its own code (#752), so the redesign's homepage
+  files are gone from `components/Landing` and `data`. The running orders keep theirs, pinned in
+  `src/pages/internal/homepages/_orders/`; only what main changed or deleted is in it.
+- **`Landing/Hero` is main's homepage hero;** the Cloud and On-premises pages use `Landing/ProductHero`.
+- **New from main:** the Trust Center (`/trust-center/`), the CLI docs (`/docs/cli/`), consent v2.
+- **The Logo Room** reads main's data for the homepage and installations columns. Main draws the Mobile
+  App's card in ink; the room's record keeps it green.
+
+Main has moved on since: `git rev-list --count --no-merges feat/sync-main-nov..upstream/main` says by how
+much (207 on 28 Dec 2026). `handoff` on origin was reset to main on 16 Dec 2026; the redesign's last state
+is the tag `archive/handoff-2026-12-16`, all of which is in `lab`.
+
 ## The other branches
 
 | Branch | What it holds | Do |
@@ -238,7 +255,8 @@ variants by shape, each tagged with its component file and whether that is the k
 them is measured from what rendered. The kit page's address lands on Components, and its old
 `#colour`-style anchors are sent on to Foundations.
 
-**Homepages** (`/internal/homepages/`) — every running order in `data/home-compositions.ts`, side by
+**Homepages** (`/internal/homepages/`) — every running order in
+`internal/homepages/_orders/data/home-compositions.ts`, side by
 side with what each changes against the reference, and each as the real homepage at
 `/internal/homepages/<id>/`. On any homepage the island grows the switch: the orders as a pill (the
 shipping one first, with its check), `[` and `]` to step between them keeping your place, `O` to box

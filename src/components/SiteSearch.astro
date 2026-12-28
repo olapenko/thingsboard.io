@@ -60,7 +60,9 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 ></site-search>
 
 <script>
+	import { onConsentChange } from '@util/consent';
 	import { lockScroll, unlockScroll } from '@util/scroll-lock';
+	import { hasSearchConsent } from '@util/site-search';
 
 	// Rendered once by the bar; the flag guards a second copy (a stage, a sandbox page) all the same.
 	if (!(window as any).__tbSearch) {
@@ -69,7 +71,14 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 		// Lazy-load Google CSE on first interaction. cse.js scans the DOM for `.gcse-search` elements
 		// once at execute time (default `parsetags=onload`), so the panel holding that element MUST be
 		// in the DOM before cse.js runs — `loadCse()` and `buildModal()` always go together via `init()`.
+		//
+		// ONLY WITH EXTERNAL MEDIA CONSENT (main's #725): cse.js contacts Google's ad endpoints and sets
+		// google.com cookies. Until the reader allows that category the panel holds a notice in its
+		// place — what Google's search does, a button that allows it, and a plain link to search on
+		// Google itself — and nothing of Google's is requested, its logo in the attribution included.
+		// Once cse.js is on the page, search stays usable there even if consent is withdrawn.
 		let cseLoaded = false;
+		const searchAllowed = () => hasSearchConsent() || cseLoaded;
 		const loadCse = () => {
 			if (cseLoaded) return;
 			cseLoaded = true;
@@ -94,8 +103,30 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 
 		const init = () => {
 			buildModal();
+			syncConsentState();
+			if (!searchAllowed()) return;
 			loadCse();
 			preloadCtrl.abort();
+		};
+
+		// The attribution, built only once search is allowed: its two logos are requests to google.com.
+		const META_HTML = `
+			<p class="tb-search-hint">Type a few words and press Search or Enter; suggestions appear as you type.</p>
+			<p class="tb-search-attrib">
+				<span>Search enhanced by</span>
+				<img class="tb-search-g tb-search-g--light" src="https://www.google.com/images/branding/googlelogo/1x/googlelogo_color_92x30dp.png" srcset="https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_92x30dp.png 2x" width="46" height="15" alt="Google" />
+				<img class="tb-search-g tb-search-g--dark" src="https://www.google.com/images/branding/googlelogo/1x/googlelogo_light_color_92x30dp.png" srcset="https://www.google.com/images/branding/googlelogo/2x/googlelogo_light_color_92x30dp.png 2x" width="46" height="15" alt="Google" />
+			</p>
+		`;
+
+		// The notice or the search, by consent.
+		const syncConsentState = () => {
+			if (!modal) return;
+			const allowed = searchAllowed();
+			modal.querySelector<HTMLElement>('[data-search-consent]')!.hidden = allowed;
+			const meta = modal.querySelector<HTMLElement>('[data-search-meta]')!;
+			if (allowed && !meta.childElementCount) meta.innerHTML = META_HTML;
+			meta.hidden = !allowed;
 		};
 
 		// The "more results" page for the section the reader is in; the routes come from the frontmatter.
@@ -151,13 +182,14 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 						</button>
 					</div>
 					<div class="gcse-search" data-linkTarget="_self"></div>
-					<div class="tb-search-meta" data-search-meta>
-						<p class="tb-search-hint">Type a few words and press Search or Enter; suggestions appear as you type.</p>
-						<p class="tb-search-attrib">
-							<span>Search enhanced by</span>
-							<img class="tb-search-g tb-search-g--light" src="https://www.google.com/images/branding/googlelogo/1x/googlelogo_color_92x30dp.png" srcset="https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_92x30dp.png 2x" width="46" height="15" alt="Google" />
-							<img class="tb-search-g tb-search-g--dark" src="https://www.google.com/images/branding/googlelogo/1x/googlelogo_light_color_92x30dp.png" srcset="https://www.google.com/images/branding/googlelogo/2x/googlelogo_light_color_92x30dp.png 2x" width="46" height="15" alt="Google" />
-						</p>
+					<div class="tb-search-meta" data-search-meta hidden></div>
+					<div class="tb-search-consent" data-search-consent hidden>
+						<p class="tb-search-consent__text" id="tb-search-consent-text">Site search is provided by Google, which sets cookies and shows ads in the results.</p>
+						<div class="tb-search-consent__actions">
+							<button type="button" class="tb-search-consent__load" data-cc="accept-media" aria-describedby="tb-search-consent-text">Load Google search</button>
+							<a class="tb-search-consent__google" href="https://www.google.com/search?q=site%3Athingsboard.io" target="_blank" rel="noopener noreferrer">Search on Google instead<span class="ui-sr"> (opens in a new tab)</span></a>
+						</div>
+						<p class="tb-search-consent__note">This allows External media for the whole site. You can change it anytime in <button type="button" class="tb-search-consent__settings" data-cc="show-preferences">Cookie settings</button>.</p>
 					</div>
 					<p class="tb-search-error" data-search-error hidden>
 						Search couldn't load. Check your connection, or try <a data-search-page href="/docs/pe/search/">the search page</a>.
@@ -175,6 +207,16 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 			modal.addEventListener('click', (e) => {
 				if ((e.target as Element).closest('[data-search-close]')) close();
 			});
+
+			// The browser moves focus right after mousedown, in the same task; the timeout clears the flag after that.
+			modal.addEventListener(
+				'mousedown',
+				() => {
+					pressing = true;
+					setTimeout(() => (pressing = false));
+				},
+				true
+			);
 
 			// Tab wraps inside the panel, since nothing makes the page behind it inert (see the note above).
 			modal.addEventListener('keydown', (e) => {
@@ -329,16 +371,21 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 			return modal;
 		};
 
-		const focusInput = (m: HTMLElement) => {
+		const focusInput = (m: HTMLElement, options?: FocusOptions) => {
 			const input = m.querySelector<HTMLInputElement>('input.gsc-input');
-			if (input && document.activeElement !== input) input.focus();
+			if (input && document.activeElement !== input) input.focus(options);
 		};
+
+		// True while a press inside the panel moves focus (main's #790); see the focusout rescue.
+		let pressing = false;
 
 		// Two mechanisms keep Google's input focused while the dialog is open; both stop on close.
 		// 1. Google rebuilds its input several times during its async mount, so one focus() when the
 		//    first input appears gets blown away: re-focus on every mutation inside the panel.
 		// 2. A late script moving focus to <body>/null (not to an element the reader chose) is undone
 		//    on the next frame; a real move — to the close button, a result, outside — is left alone.
+		// Neither scrolls: refocusing the input scrolls the results to their top, moving whatever the
+		// reader is pressing out from under the pointer, so the click would never fire.
 		let focusObs: MutationObserver | null = null;
 		let focusOutHandler: ((e: FocusEvent) => void) | null = null;
 
@@ -350,7 +397,7 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 				// Only while the input is what has focus, or nothing has: a reader on the close button or a
 				// result keeps their place through Google's re-renders.
 				const a = document.activeElement;
-				if (!a || a === document.body || a.classList.contains('gsc-input')) focusInput(m);
+				if (!a || a === document.body || a.classList.contains('gsc-input')) focusInput(m, { preventScroll: true });
 			});
 			focusObs.observe(m, { childList: true, subtree: true });
 
@@ -362,8 +409,11 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 				const next = e.relatedTarget as Node | null;
 				if (next && m.contains(next)) return;
 				if (next && next !== document.body) return;
+				// A press inside the panel sends focus to body/null too: on a spot that takes no focus,
+				// and in Safari on a link or button, which it does not focus on click. The reader's own.
+				if (pressing) return;
 				requestAnimationFrame(() => {
-					if (isOpen()) input.focus();
+					if (isOpen()) input.focus({ preventScroll: true });
 				});
 			};
 			m.addEventListener('focusout', focusOutHandler);
@@ -384,7 +434,16 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 			document.documentElement.classList.add('tb-search-open');
 			lockScroll('search');
 			m.classList.add('open');
-			// The loader until Google has mounted its input: the first open only, while cse.js arrives.
+			awaitField(m);
+		};
+
+		// The loader until Google has mounted its input (the first open only, while cse.js arrives), then
+		// the caret in it. Waiting for consent, the notice's button takes the focus instead.
+		const awaitField = (m: HTMLElement) => {
+			if (!searchAllowed()) {
+				m.querySelector<HTMLElement>('[data-search-consent] [data-cc]')?.focus();
+				return;
+			}
 			if (!m.querySelector('input.gsc-input')) {
 				loaderBar?.classList.add('active');
 				const obs = new MutationObserver(() => {
@@ -399,6 +458,14 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 				requestAnimationFrame(() => startFocusRetention(m));
 			}
 		};
+
+		// External media allowed (the notice's button, or the cookie dialog): the search takes the
+		// notice's place, in the open panel too.
+		onConsentChange(() => {
+			if (!modal || !hasSearchConsent()) return;
+			init();
+			if (isOpen()) awaitField(modal);
+		});
 
 		// Escape closes — caught in the CAPTURE phase: Google's input handles the key itself and it
 		// never bubbles to the document, so a reader with the caret in the field could not leave with
@@ -422,7 +489,7 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 		// Warm cse.js and the panel on hover or focus of a trigger, so the click feels instant; the
 		// listeners go on the first interaction, so they do not run for the rest of the page's life.
 		const preload = (e: Event) => {
-			if ((e.target as Element)?.closest?.('search-button')) init();
+			if (searchAllowed() && (e.target as Element)?.closest?.('search-button')) init();
 		};
 		document.addEventListener('pointerover', preload, { capture: true, passive: true, signal: preloadCtrl.signal });
 		document.addEventListener('focusin', preload, { capture: true, signal: preloadCtrl.signal });
@@ -467,6 +534,7 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 <style is:global lang="scss">
 	@use '../styles/variables' as *;
 	@use '../styles/kbd' as *;
+	@use '../styles/button' as *;
 
 	// The layer. Built by the script and appended to <body>, so nothing here is scoped.
 	#tb-search-modal {
@@ -594,6 +662,53 @@ const docsProducts: [string, string][] = Object.values(productVersions)
 
 	[data-theme='dark'] .tb-search-g--dark {
 		display: block;
+	}
+
+	// The notice that stands in for the search until External media is allowed (main's #725, its words).
+	.tb-search-consent {
+		display: grid;
+		gap: 12px;
+		margin-top: 16px;
+		font-size: 14px;
+		line-height: 1.5;
+		color: var(--color-text-secondary, #5b616e);
+
+		&[hidden] {
+			display: none;
+		}
+	}
+
+	.tb-search-consent__text {
+		margin: 0;
+		font-size: 16px;
+		color: var(--color-text);
+	}
+
+	.tb-search-consent__actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px 20px;
+	}
+
+	.tb-search-consent__load {
+		@include ui-button(primary, md);
+	}
+
+	.tb-search-consent__google,
+	.tb-search-consent__settings {
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		color: var(--color-primary);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+
+	.tb-search-consent__note {
+		margin: 0;
 	}
 
 	.tb-search-error {

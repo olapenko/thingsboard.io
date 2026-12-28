@@ -2,9 +2,10 @@
 /**
  * The pricing drafts' state before paint, written to <html> where `_pricing-state.scss` reads it:
  * the deployment from `?product=` (main's ids, and its legacy `?section=`), On-premises' licence
- * from `?solution=`, and Cloud's region from the one the visitor last signed up or in with, else
- * the nearest by timezone (`util/cloud-regions`, restated, since an inline script cannot import
- * it). Then the deployment tab set beside it: the chosen tab, its tab stop and the thumb; and its
+ * from `?solution=`, and Cloud's region from `?region=` (main's `na` / `eu`, #720), else the one the
+ * visitor last signed up or in with, else the nearest: `scripts/cloud-region.js`, the plain script
+ * main inlines for the same purpose, inlined first, since an inline script cannot import
+ * `util/cloud-regions`. Then the deployment tab set beside it: the chosen tab, its tab stop and the thumb; and its
  * caption (`data-deploy-caption`, the captions as JSON in `data-captions`), where there is one.
  *
  * Place it right after the tab set, in the same parent. The toggles paint their own state
@@ -13,7 +14,7 @@
  * Underscore-prefixed so Astro does not make it a route.
  */
 import { DEFAULT_DEPLOYMENT } from '@data/pricing-page';
-import { LAST_REGION } from '@util/cloud-regions';
+import cloudRegionScript from '@root/scripts/cloud-region.js?raw';
 
 interface Props {
 	/** The tab set's class. */
@@ -26,10 +27,10 @@ const prepaint = {
 	tabs: `.${Astro.props.tabs}`,
 	ids: Astro.props.ids,
 	fallback: DEFAULT_DEPLOYMENT,
-	regionKey: LAST_REGION.key,
 };
 ---
 
+<script is:inline set:html={cloudRegionScript} />
 <script is:inline define:vars={{ prepaint }}>
 	(() => {
 		const root = document.documentElement;
@@ -38,21 +39,13 @@ const prepaint = {
 		if (prepaint.ids.indexOf(deploy) === -1) {
 			deploy = p.get('section') === 'thingsboard-pe-options' ? 'thingsboard-pe' : prepaint.fallback;
 		}
-		let region = null;
-		try {
-			region = localStorage.getItem(prepaint.regionKey);
-		} catch {
-			// No storage: fall through to the timezone.
-		}
-		if (region !== 'us' && region !== 'eu') {
-			let tz = '';
-			try {
-				tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-			} catch {
-				// No Intl: North America, where the site sent everyone before it asked.
-			}
-			region = /^(Europe|Africa|Atlantic)\//.test(tz) ? 'eu' : 'us';
-		}
+		const asked = p.get('region');
+		const region =
+			asked === 'eu'
+				? 'eu'
+				: asked === 'na' || asked === 'us'
+					? 'us'
+					: window.tbCloudRegion.readLast() || window.tbCloudRegion.nearest();
 		root.dataset.deploy = deploy;
 		root.dataset.cloudRegion = region;
 		root.dataset.pcBilling = 'monthly';

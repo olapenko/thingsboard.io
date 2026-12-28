@@ -1,0 +1,223 @@
+---
+import SmartImage from '@root/components/SmartImage.astro';
+
+interface Props {
+	/** Unique when more than one comparison sits on the same page: the descriptions' ids are prefixed with it. */
+	id?: string;
+	baseImage: string;
+	baseImageAlt?: string;
+	/**
+	 * What the shot actually shows, for a reader who cannot see it. `alt` stays a short label —
+	 * assistive tech reads it as one unnavigable string — and this is rendered as a description the
+	 * image points at, which can be paused and replayed line by line.
+	 */
+	baseImageTitle?: string;
+	overlayImage: string;
+	overlayImageAlt?: string;
+	overlayImageTitle?: string;
+}
+
+const {
+	id = 'uc-img',
+	baseImage,
+	baseImageAlt = 'Base image',
+	baseImageTitle,
+	overlayImage,
+	overlayImageAlt = 'Overlay image',
+	overlayImageTitle,
+} = Astro.props;
+
+const baseCaption = baseImageTitle || Astro.props.baseImageAlt;
+const overlayCaption = overlayImageTitle || Astro.props.overlayImageAlt;
+---
+
+<section class="uc-img-comparison" id={id}>
+	<SmartImage
+		src={baseImage}
+		alt={baseImageAlt}
+		width={1920}
+		height={1080}
+		ariaDescribedby={baseImageTitle ? `${id}-desc-base` : undefined}
+	/>
+	{baseCaption && <p class="uc-img-caption print:only">{baseCaption}</p>}
+	<div class="uc-img-overlay">
+		<SmartImage
+			src={overlayImage}
+			alt={overlayImageAlt}
+			width={1920}
+			height={1080}
+			ariaDescribedby={overlayImageTitle ? `${id}-desc-overlay` : undefined}
+		/>
+		{overlayCaption && <p class="uc-img-caption print:only">{overlayCaption}</p>}
+	</div>
+	<div class="uc-img-slider print:hidden"></div>
+	{baseImageTitle && (
+		<p id={`${id}-desc-base`} class="uc-img-desc">
+			{baseImageTitle}
+		</p>
+	)}
+	{overlayImageTitle && (
+		<p id={`${id}-desc-overlay`} class="uc-img-desc">
+			{overlayImageTitle}
+		</p>
+	)}
+</section>
+
+<style lang="scss" is:global>
+	@use '../../../../../styles/variables' as *;
+
+	// Read only by the images that point at it.
+	.uc-img-desc {
+		@include visually-hidden;
+	}
+
+	.uc-img-comparison {
+		position: relative;
+		overflow: hidden;
+		max-width: 100%;
+		margin: $spacing-10 0;
+		cursor: ew-resize;
+		user-select: none;
+		touch-action: none;
+
+		img {
+			display: block;
+			width: 100%;
+			height: auto;
+			pointer-events: none;
+		}
+
+		.uc-img-overlay {
+			position: absolute;
+			top: 0;
+			left: 0;
+			width: 100%;
+			height: 100%;
+			overflow: hidden;
+			clip-path: inset(0 50% 0 0);
+
+			img {
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+			}
+		}
+
+		.uc-img-slider {
+			position: absolute;
+			top: 0;
+			left: 50%;
+			width: 4px;
+			height: 100%;
+			background: $color-dark;
+			transform: translateX(-50%);
+			z-index: 2;
+			cursor: ew-resize;
+			box-shadow:
+				-3px 0 12px 2px rgba(0, 0, 0, 0.5),
+				3px 0 12px 2px rgba(0, 0, 0, 0.5);
+
+			&::before,
+			&::after {
+				content: '';
+				position: absolute;
+				left: 50%;
+				transform: translateX(-50%);
+				width: 40px;
+				height: 40px;
+				background: var(--color-bg-surface);
+				border: 2px solid $color-dark;
+				border-radius: 50%;
+			}
+
+			&::before {
+				top: calc(50% - 24px);
+				background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23212529' stroke-width='2'%3E%3Cpath d='M18 8l4 4-4 4'/%3E%3Cpath d='M6 8l-4 4 4 4'/%3E%3C/svg%3E");
+				background-repeat: no-repeat;
+				background-position: center;
+				background-size: 24px;
+			}
+
+			&::after {
+				display: none;
+			}
+		}
+	}
+
+	@media print {
+		.uc-img-comparison {
+			overflow: visible;
+			margin-top: $spacing-6;
+
+			img,
+			.uc-img-overlay img {
+				width: auto;
+				max-width: 100%;
+				height: auto;
+				max-height: 32vh;
+				margin-inline: auto;
+			}
+
+			.uc-img-overlay {
+				position: static;
+				height: auto;
+				margin-top: $spacing-6;
+				clip-path: none !important;
+				break-inside: avoid;
+			}
+		}
+
+		.uc-img-caption {
+			@include action-link;
+			margin: $spacing-4 0 0;
+			text-align: center;
+			color: var(--color-text);
+			break-before: avoid;
+		}
+	}
+</style>
+
+<script>
+	function initComparison() {
+		const containers = document.querySelectorAll<HTMLElement>('.uc-img-comparison');
+
+		containers.forEach((container) => {
+			const overlay = container.querySelector<HTMLElement>('.uc-img-overlay');
+			const slider = container.querySelector<HTMLElement>('.uc-img-slider');
+			if (!overlay || !slider) return;
+
+			let isDragging = false;
+
+			function updatePosition(x: number) {
+				const rect = container.getBoundingClientRect();
+				let pos = ((x - rect.left) / rect.width) * 100;
+				pos = Math.max(0, Math.min(100, pos));
+				overlay!.style.clipPath = `inset(0 ${100 - pos}% 0 0)`;
+				slider!.style.left = pos + '%';
+			}
+
+			function onPointerDown(e: PointerEvent) {
+				isDragging = true;
+				container.setPointerCapture(e.pointerId);
+				updatePosition(e.clientX);
+			}
+
+			function onPointerMove(e: PointerEvent) {
+				if (!isDragging) return;
+				e.preventDefault();
+				updatePosition(e.clientX);
+			}
+
+			function onPointerUp() {
+				isDragging = false;
+			}
+
+			container.addEventListener('pointerdown', onPointerDown);
+			container.addEventListener('pointermove', onPointerMove);
+			container.addEventListener('pointerup', onPointerUp);
+			container.addEventListener('pointercancel', onPointerUp);
+		});
+	}
+
+	document.addEventListener('DOMContentLoaded', initComparison);
+</script>

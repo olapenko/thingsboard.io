@@ -3,13 +3,17 @@
  * The cookie consent: a card in the bottom-left corner of every page and the preferences dialog
  * behind it, mounted once per page from `starlight/SkipLink.astro`.
  *
- * WHAT IT DOES (the compliance side, unchanged since upstream #704): Accept all and Reject all as two
- * equal buttons, Manage preferences for a choice per category (Analytics, Marketing), the choice
- * stored in the `tb_consent` cookie for 180 days and pushed to Google Consent Mode v2. `GtmHead.astro`
- * parses the stored choice into `window.tbConsent` before GTM loads and sets the consent default:
- * keep `CONSENT_COOKIE` / `CONSENT_VERSION` in step with it. Any element with
- * `data-cc="show-preferences"` (the footers' "Cookie settings", the Cookie Policy page) reopens the
- * dialog; the click is delegated on the document so the footers need no script of their own.
+ * WHAT IT DOES (the compliance side is main's, carried here as it changes: #704, then #720–#735,
+ * #748 and #775): Accept all and Reject all as two equal buttons, Manage preferences for a choice
+ * per category (Analytics, Marketing, External media), the choice stored in the `tb_consent` cookie
+ * for 180 days and pushed to Google Consent Mode v2. `GtmHead.astro` parses the stored choice into
+ * `window.tbConsent` and loads GTM only once Analytics or Marketing is granted (`tbLoadGtm`): keep
+ * `CONSENT_COOKIE` / `CONSENT_VERSION` in step with it. Global Privacy Control holds Marketing off
+ * whatever is chosen. A refused category's cookies and stored campaign ids are cleared on every
+ * page. Any element with `data-cc="show-preferences"` (the footers' "Your Privacy Choices", the
+ * Cookie Policy page) reopens the dialog, and `data-cc="accept-media"` (the search's and a video's
+ * notice) allows External media alone; the click is delegated on the document so they need no
+ * script of their own. The words are legal's, in `@data/privacy`.
  *
  * HOW IT LOOKS: main's card (#704), on the kit. A 340 card 20px in from the bottom-left corner — the
  * bottom-right is the chat launcher's — on the page's own surface, so it follows the theme: "We use
@@ -39,6 +43,13 @@ import Button from '@components/ui/Button.astro';
 import ButtonGroup from '@components/ui/ButtonGroup.astro';
 import Dialog from '@components/ui/Dialog.astro';
 import Link from '@components/ui/Link.astro';
+import {
+	CONSENT_BANNER_TEXT,
+	CONSENT_CATEGORIES,
+	CONSENT_DIALOG_INTRO,
+	GPC_MARKETING_NOTE,
+	NECESSARY_COOKIES_DESCRIPTION,
+} from '@data/privacy';
 
 interface Props {
 	/**
@@ -53,19 +64,7 @@ interface Props {
 const { demo = false, id = 'cookie-consent' } = Astro.props;
 
 const POLICY_HREF = '/cookie-policy/';
-
-const categories = [
-	{
-		id: 'analytics',
-		title: 'Analytics',
-		description: 'Show us which pages people read and how they find the site, so we can improve it (Google Analytics).',
-	},
-	{
-		id: 'marketing',
-		title: 'Marketing',
-		description: 'Show us which of our ad campaigns bring visitors to the site (Google Ads).',
-	},
-];
+const PRIVACY_HREF = '/legal/privacy-policy/';
 ---
 
 <div class="cc" id={id} data-cc-root data-cc-demo={demo ? '' : undefined} data-pagefind-ignore>
@@ -81,8 +80,7 @@ const categories = [
 			We use cookies
 		</p>
 		<p class="cc__text" id={`${id}-desc`}>
-			We use cookies to understand how our site is used and to improve it. We never sell your data. You can change your
-			choice anytime in Cookie settings.{' '}
+			{CONSENT_BANNER_TEXT}{' '}
 			<Link href={POLICY_HREF} variant="inline">
 				Cookie Policy
 			</Link>
@@ -111,17 +109,15 @@ const categories = [
 			// The kit's buttons and links take their dark tones on a ground marked dark; the card and the
 			// dialog are on the page's surface, so their ground is the theme's, set before they paint.
 			root.setAttribute('data-surface', document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
-			if (root.hasAttribute('data-cc-demo') || !window.tbConsent) el.hidden = false;
+			// No answer yet: a visitor who only allowed External media from a notice has a stored choice
+			// with no Analytics answer in it, and still gets asked.
+			if (root.hasAttribute('data-cc-demo') || !window.tbConsent || window.tbConsent.analytics === undefined)
+				el.hidden = false;
 			// For the chat launcher, which steps out of the card's way on a phone (the page's card only).
 			if (!el.hidden && !root.hasAttribute('data-cc-demo')) document.documentElement.setAttribute('data-cc-card', '');
 		})(document.currentScript && document.currentScript.previousElementSibling);
 	</script>
-	<Dialog
-		id={`${id}-prefs`}
-		title="Cookie preferences"
-		lede="We use cookies for our own analytics and to see how our campaigns perform. We never sell your data."
-		class="cc__dialog"
-	>
+	<Dialog id={`${id}-prefs`} title="Cookie preferences" lede={CONSENT_DIALOG_INTRO} class="cc__dialog">
 		<ul class="cc__cats">
 			<li class="cc__cat">
 				<div class="cc__cat-head">
@@ -139,11 +135,10 @@ const categories = [
 					/>
 				</div>
 				<p class="cc__cat-desc" id={`${id}-necessary-desc`}>
-					Security, load balancing and remembering your cookie choice. These keep the site working and cannot be
-					switched off.
+					{NECESSARY_COOKIES_DESCRIPTION}
 				</p>
 			</li>
-			{categories.map((c) => (
+			{CONSENT_CATEGORIES.map((c) => (
 				<li class="cc__cat">
 					<div class="cc__cat-head">
 						<label class="cc__cat-title" for={`${id}-${c.id}`}>
@@ -161,17 +156,26 @@ const categories = [
 					<p class="cc__cat-desc" id={`${id}-${c.id}-desc`}>
 						{c.description}
 					</p>
+					{c.id === 'marketing' && (
+						<p class="cc__cat-desc" id={`${id}-gpc-note`} data-cc-gpc hidden>
+							{GPC_MARKETING_NOTE}
+						</p>
+					)}
 				</li>
 			))}
 		</ul>
 		{/* The link mid-sentence, with a word after it: a full stop right after the link would gain the
 		    whitespace Prettier puts between the link and the text (the `DocsNotice` lesson). */}
 		<p class="cc__note">
-			Our{' '}
+			See our{' '}
 			<Link variant="inline" tone="ink" href={POLICY_HREF}>
 				Cookie Policy
 			</Link>{' '}
-			lists every cookie we set and what each one does.
+			for details and our{' '}
+			<Link variant="inline" tone="ink" href={PRIVACY_HREF}>
+				Privacy Policy
+			</Link>{' '}
+			for how we handle personal data.
 		</p>
 		{/* The card's pair in the card's order, equal and secondary; Save preferences, the choice made with
 		    the switches, is the primary, at the end. Narrower than 480 (the sheet), the pair keeps its
@@ -195,17 +199,24 @@ const categories = [
 </div>
 
 <script>
+	import { syncAttributionStorage } from '@util/attribution';
+	import { notifyConsentChange } from '@util/consent';
+	import { clearRefusedCategories } from '@util/consent-cleanup';
 	import { openDialog } from '@util/dialog';
 
 	const CONSENT_COOKIE = 'tb_consent';
-	const CONSENT_VERSION = 1;
+	const CONSENT_VERSION = 2;
 	const MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
 	/** On the root while the page's card shows, for the chat launcher (`ChatLauncher`). */
 	const CARD_MARK = 'data-cc-card';
 	const LEAVE_MS = 160;
 
-	type Category = 'analytics' | 'marketing';
-	type Action = 'accept-all' | 'reject-all' | 'save' | 'show-preferences';
+	type Category = TbConsentCategory;
+	type Action = 'accept-all' | 'reject-all' | 'save' | 'accept-media' | 'show-preferences';
+
+	// Global Privacy Control is an opt-out of Marketing (CCPA regs §7025), whatever is chosen;
+	// `GtmHead.astro` checks it too.
+	const gpc = navigator.globalPrivacyControl === true;
 
 	const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -217,6 +228,19 @@ const categories = [
 		// The sandbox's instance keeps its choice to itself; the page's is `window.tbConsent`.
 		let demoConsent: TbConsent | null = null;
 		const current = () => (demo ? demoConsent : window.tbConsent);
+
+		if (gpc) {
+			const marketingSwitch = switches.find((s) => s.dataset.category === 'marketing');
+			const note = dialog.querySelector<HTMLElement>('[data-cc-gpc]');
+			if (marketingSwitch && note) {
+				marketingSwitch.disabled = true;
+				marketingSwitch.setAttribute(
+					'aria-describedby',
+					`${marketingSwitch.getAttribute('aria-describedby')} ${note.id}`
+				);
+				note.hidden = false;
+			}
+		}
 
 		function hideCard() {
 			if (card.hidden) return;
@@ -231,12 +255,23 @@ const categories = [
 			setTimeout(done, LEAVE_MS);
 		}
 
-		function saveConsent(analytics: boolean, marketing: boolean) {
-			const consent: TbConsent = { v: CONSENT_VERSION, analytics, marketing };
+		// `undefined` is "not answered": `accept-media` allows one category and leaves the others as they were.
+		function saveConsent(analytics: boolean | undefined, marketing: boolean | undefined, media: boolean) {
+			if (gpc) marketing = false;
+			const consent: TbConsent = {
+				v: CONSENT_VERSION,
+				ts: Math.floor(Date.now() / 1000),
+				...(gpc && { gpc: true }),
+				analytics,
+				marketing,
+				media,
+			};
 			if (demo) {
 				demoConsent = consent;
 			} else {
 				window.tbConsent = consent;
+				syncAttributionStorage();
+				clearRefusedCategories();
 				const secure = location.protocol === 'https:' ? '; Secure' : '';
 				document.cookie = `${CONSENT_COOKIE}=${encodeURIComponent(JSON.stringify(consent))}; max-age=${MAX_AGE_SECONDS}; path=/; SameSite=Lax${secure}`;
 
@@ -248,10 +283,14 @@ const categories = [
 					// Never granted — see GtmHead.astro.
 					ad_personalization: 'denied',
 				});
+				// After the update above, so the container starts from the granted state.
+				window.tbLoadGtm();
 			}
 
 			if (dialog.open) dialog.close();
-			hideCard();
+			// Without an answer to the card's question (External media allowed from a notice), it stays up.
+			if (analytics !== undefined) hideCard();
+			if (!demo) notifyConsentChange();
 		}
 
 		function showPreferences(opener: HTMLElement | null) {
@@ -262,9 +301,11 @@ const categories = [
 
 		const choice = (id: Category) => switches.find((s) => s.dataset.category === id)?.checked ?? false;
 		const actions: Record<Action, (opener: HTMLElement | null) => void> = {
-			'accept-all': () => saveConsent(true, true),
-			'reject-all': () => saveConsent(false, false),
-			save: () => saveConsent(choice('analytics'), choice('marketing')),
+			'accept-all': () => saveConsent(true, true, true),
+			'reject-all': () => saveConsent(false, false, false),
+			save: () => saveConsent(choice('analytics'), choice('marketing'), choice('media')),
+			// From an External media notice: allows that category only.
+			'accept-media': () => saveConsent(current()?.analytics, current()?.marketing, true),
 			'show-preferences': showPreferences,
 		};
 
@@ -296,6 +337,15 @@ const categories = [
 		e.preventDefault();
 		instance.run(trigger.dataset.cc as Action, trigger);
 	});
+
+	// On every page, so a refused or lapsed consent clears stored attribution and the category's cookies.
+	syncAttributionStorage();
+	clearRefusedCategories();
+
+	// Written by older builds of /pricing/ for a year at most, read by nothing now. Remove after 2027-11-01.
+	document.cookie = 'cloudServer=; max-age=0; path=/';
+	// Written by the old Device Library filter for a year at most, read by nothing now. Remove after 2027-11-01.
+	document.cookie = 'tb_last_platform_query=; max-age=0; path=/';
 </script>
 
 <style is:global lang="scss">

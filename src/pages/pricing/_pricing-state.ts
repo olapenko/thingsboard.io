@@ -36,6 +36,17 @@ function updateUrl(edit: (params: URLSearchParams) => void) {
 	history.replaceState(history.state, '', url);
 }
 
+// `?region=` is main's (#720): `na` or `eu`, on Cloud only, and only a region the reader chose. One
+// picked by default (their last sign-in, the nearest) stays out of the address.
+const CLOUD = 'thingsboard-cloud';
+const asked = new URLSearchParams(location.search).get('region');
+let chosenRegion: string | null = asked === 'eu' ? 'eu' : asked === 'na' || asked === 'us' ? 'us' : null;
+
+function setRegion(params: URLSearchParams) {
+	if (root.dataset.deploy === CLOUD && chosenRegion) params.set('region', chosenRegion === 'us' ? 'na' : chosenRegion);
+	else params.delete('region');
+}
+
 // `?solution=` means something on On-premises only, and says the licence when it is Perpetual.
 function setSolution(params: URLSearchParams) {
 	if (root.dataset.deploy === 'thingsboard-pe' && root.dataset.onpremBilling === 'perpetual') {
@@ -60,6 +71,7 @@ export function mountPricingState({ tabs, plans, onDeploy }: Options): void {
 			params.set('product', id);
 			params.delete('section');
 			setSolution(params);
+			setRegion(params);
 		});
 	});
 
@@ -73,6 +85,10 @@ export function mountPricingState({ tabs, plans, onDeploy }: Options): void {
 			.querySelectorAll<HTMLElement>(`[data-segmented-name="${name}"]`)
 			.forEach((group) => setSegmented(group, value));
 		if (name === 'onpremBilling') updateUrl(setSolution);
+		if (name === 'cloudRegion') {
+			chosenRegion = value;
+			updateUrl(setRegion);
+		}
 	});
 
 	document.addEventListener('click', (event) => {

@@ -107,8 +107,8 @@ export const productsSubmenu: SubMenu = {
 			perColumn: 3,
 			items: [
 				{
-					// The live site's address is `/docs/cli/`; its pages come with the next merge from `main`.
-					href: '/docs/pe/user-guide/cli/',
+					href: '/docs/cli/',
+					icon: '/src/assets/images/landings/nav/cli-icon.svg',
 					heading: 'ThingsBoard CLI',
 					description: 'Build IoT solutions with AI agents',
 					linkClass: 'cli-lnk',
@@ -340,6 +340,12 @@ export const companySubmenu: SubMenu = {
 					linkClass: 'small-link',
 				},
 				{
+					href: '/trust-center/',
+					icon: '/src/assets/images/landings/nav/trust-s-icon.svg',
+					heading: 'Trust Center',
+					linkClass: 'small-link',
+				},
+				{
 					href: '/blog/',
 					icon: '/src/assets/images/landings/nav/blog-s-icon.svg',
 					heading: 'Blog',
@@ -422,8 +428,7 @@ export const docsSubmenu: SubMenu = {
 			perColumn: 3,
 			items: [
 				{
-					// The live site's address is `/docs/cli/`; its pages come with the next merge from `main`.
-					href: '/docs/pe/user-guide/cli/',
+					href: '/docs/cli/',
 					heading: 'ThingsBoard CLI',
 					description: 'Build IoT solutions with AI agents',
 					linkClass: 'cli-lnk',

@@ -26,7 +26,14 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 			`${prefix}/asset-profiles`,
 			`${prefix}/connectivity-status`,
 			`${prefix}/claiming`,
-			`${prefix}/provisioning`,
+			{
+				label: 'Provisioning',
+				collapsed: true,
+				items: [
+					{ label: 'Overview', slug: `${prefix}/provisioning` },
+					{ label: 'X.509 Certificate Chain', slug: `${prefix}/provisioning/x509-certificate-chain` },
+				],
+			},
 			`${prefix}/ota-updates`,
 			`${prefix}/command-and-control`,
 		],
@@ -221,7 +228,7 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 		],
 	},
 	{
-		label: 'Mobile App Center',
+		label: isPE ? 'Mobile Apps' : 'Mobile App Center',
 		collapsed: true,
 		items: [
 			{ label: 'Overview', slug: `${prefix}/mobile-app-center` },
@@ -278,7 +285,11 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 			{
 				label: 'Infrastructure',
 				collapsed: true,
-				items: [`${prefix}/security/domains`, `${prefix}/security/self-signed-ecc`],
+				items: [
+					`${prefix}/security/domains`,
+					`${prefix}/security/self-signed-ecc`,
+					`${prefix}/security/web-security-hardening`,
+				],
 			},
 			{
 				label: 'Administration',
@@ -287,6 +298,9 @@ const guideItems = (prefix: string, { isPE = false } = {}) => {
 					{ label: 'Security Settings', slug: `${prefix}/security` },
 					`${prefix}/security/audit-log`,
 					`${prefix}/security/secrets-storage`,
+					// SBOMs are published from 4.4.1. The docs under pe/ describe 4.4, the unified product;
+					// the docs outside pe/ describe 4.3, which has no SBOMs.
+					...(isPE ? [`${prefix}/security/sbom`] : []),
 				],
 			},
 			...(isPE ? [{
@@ -368,9 +382,7 @@ const edgeInstallationItems = (prefix: string) => {
 			items: [`${prefix}/installation/docker-compose-setup`],
 		},
 		...(isPE ? [{ label: 'Remote Agent', slug: `${prefix}/installation/agent` }] : []),
-		...(isPE
-			? []
-			: [{ label: 'Building from Sources', slug: `${prefix}/installation/building-from-source` }]),
+		{ label: 'Building from Sources', slug: `${prefix}/installation/building-from-source` },
 		{ label: 'Upgrade Instructions', slug: `${prefix}/installation/upgrade-instructions` },
 	];
 };
@@ -589,7 +601,7 @@ const apisAndSdksItems = (prefix: string) => [
 		items: [
 			// Using slug-based entries (not raw `link:`) so the per-version sidebar filter in
 			// routeData.ts keeps each entry inside its own sidebar only — avoids cross-sidebar duplication.
-			`${prefix}/user-guide/cli`,
+			{ label: 'ThingsBoard CLI', link: '/docs/cli/', attrs: { 'data-sidebar-owner': `/${prefix}/` } },
 			`${prefix}/reference/java-client`,
 			`${prefix}/reference/python-client`,
 		],
@@ -1172,6 +1184,7 @@ const referenceItems = (prefix: string, extraConfigItems: SidebarConfig = []) =>
 				`${prefix}/architecture/actor-system`,
 				`${prefix}/architecture/caching`,
 				`${prefix}/architecture/database`,
+				`${prefix}/architecture/citus`,
 				`${prefix}/architecture/deployment-scenarios`,
 				`${prefix}/architecture/performance`,
 			],
@@ -1790,14 +1803,9 @@ const mainSidebarItems = (
 	{
 		label: 'Build with AI',
 		items: [
-			{
-				label: 'ThingsBoard CLI',
-				collapsed: false,
-				items: [
-					`${prefix}/user-guide/cli`,
-					`${prefix}/user-guide/cli-solutions`,
-				],
-			},
+			// The CLI is its own product (/docs/cli/). `data-sidebar-owner` keeps this cross-product
+			// link in this product's sidebar (see sidebarEntryMatchesVersionAndLanguage in routeData.ts).
+			{ label: 'ThingsBoard CLI', link: '/docs/cli/', attrs: { 'data-sidebar-owner': `/${prefix}/` } },
 			`${prefix}/user-guide/ai-solution-creator`,
 			`${prefix}/user-guide/ai-assistant`,
 			{
@@ -1910,7 +1918,14 @@ export const paasSidebar: SidebarConfig = [
 					'docs/paas/user-guide/asset-profiles',
 					'docs/paas/user-guide/connectivity-status',
 					'docs/paas/user-guide/claiming',
-					'docs/paas/user-guide/provisioning',
+					{
+						label: 'Provisioning',
+						collapsed: true,
+						items: [
+							{ label: 'Overview', slug: 'docs/paas/user-guide/provisioning' },
+							{ label: 'X.509 Certificate Chain', slug: 'docs/paas/user-guide/provisioning/x509-certificate-chain' },
+						],
+					},
 					'docs/paas/user-guide/ota-updates',
 					'docs/paas/user-guide/command-and-control',
 				],
@@ -2100,7 +2115,7 @@ export const paasSidebar: SidebarConfig = [
 				],
 			},
 			{
-				label: 'Mobile App Center',
+				label: 'Mobile Apps',
 				collapsed: true,
 				items: [
 					{ label: 'Overview', slug: 'docs/paas/user-guide/mobile-app-center' },
@@ -2219,14 +2234,8 @@ export const paasSidebar: SidebarConfig = [
 	{
 		label: 'Build with AI',
 		items: [
-			{
-				label: 'ThingsBoard CLI',
-				collapsed: false,
-				items: [
-					'docs/paas/user-guide/cli',
-					'docs/paas/user-guide/cli-solutions',
-				],
-			},
+			// The CLI is its own product (/docs/cli/); `data-sidebar-owner` keeps the link in this sidebar.
+			{ label: 'ThingsBoard CLI', link: '/docs/cli/', attrs: { 'data-sidebar-owner': '/docs/paas/' } },
 			'docs/paas/user-guide/ai-solution-creator',
 			'docs/paas/user-guide/ai-assistant',
 			{
@@ -2312,7 +2321,14 @@ export const paasEuSidebar: SidebarConfig = [
 					'docs/paas/eu/user-guide/asset-profiles',
 					'docs/paas/eu/user-guide/connectivity-status',
 					'docs/paas/eu/user-guide/claiming',
-					'docs/paas/eu/user-guide/provisioning',
+					{
+						label: 'Provisioning',
+						collapsed: true,
+						items: [
+							{ label: 'Overview', slug: 'docs/paas/eu/user-guide/provisioning' },
+							{ label: 'X.509 Certificate Chain', slug: 'docs/paas/eu/user-guide/provisioning/x509-certificate-chain' },
+						],
+					},
 					'docs/paas/eu/user-guide/ota-updates',
 					'docs/paas/eu/user-guide/command-and-control',
 				],
@@ -2511,7 +2527,7 @@ export const paasEuSidebar: SidebarConfig = [
 				],
 			},
 			{
-				label: 'Mobile App Center',
+				label: 'Mobile Apps',
 				collapsed: true,
 				items: [
 					{ label: 'Overview', slug: 'docs/paas/eu/user-guide/mobile-app-center' },
@@ -2633,14 +2649,8 @@ export const paasEuSidebar: SidebarConfig = [
 	{
 		label: 'Build with AI',
 		items: [
-			{
-				label: 'ThingsBoard CLI',
-				collapsed: false,
-				items: [
-					'docs/paas/eu/user-guide/cli',
-					'docs/paas/eu/user-guide/cli-solutions',
-				],
-			},
+			// The CLI is its own product (/docs/cli/); `data-sidebar-owner` keeps the link in this sidebar.
+			{ label: 'ThingsBoard CLI', link: '/docs/cli/', attrs: { 'data-sidebar-owner': '/docs/paas/eu/' } },
 			'docs/paas/eu/user-guide/ai-solution-creator',
 			'docs/paas/eu/user-guide/ai-assistant',
 			{
@@ -3990,6 +4000,34 @@ export const licenseSidebar: SidebarConfig = [
 	},
 ];
 
+/** ThingsBoard CLI sidebar (pages at /docs/cli/) */
+export const cliSidebar: SidebarConfig = [
+	{
+		label: 'Getting Started',
+		items: ['docs/cli/getting-started', 'docs/cli/how-it-works'],
+	},
+	{
+		label: 'Guides',
+		items: [
+			'docs/cli/guides/start-from-payload',
+			'docs/cli/guides/connect-real-device',
+			'docs/cli/guides/alarms',
+			'docs/cli/guides/deliver-to-customer',
+			'docs/cli/guides/import-existing-solution',
+			'docs/cli/guides/environments-and-ci',
+			'docs/cli/guides/example-smart-retail',
+		],
+	},
+	{
+		label: 'Reference',
+		items: [
+			'docs/cli/reference/commands',
+			'docs/cli/reference/configuration',
+			'docs/cli/reference/troubleshooting',
+		],
+	},
+];
+
 /** IoT Hub sidebar (pages at /docs/iot-hub/) */
 export const iotHubSidebar: SidebarConfig = [
 	{
@@ -4100,6 +4138,11 @@ export const licenseSidebarTabLinks: SidebarTabLinks = {
 	'License Management': '/docs/license-server/subscription/',
 	'Account & Billing': '/docs/license-server/billing-info/',
 };
+export const cliSidebarTabLinks: SidebarTabLinks = {
+	'Getting Started': '/docs/cli/',
+	Guides: '/docs/cli/guides/start-from-payload/',
+	Reference: '/docs/cli/reference/commands/',
+};
 export const iotHubSidebarTabLinks: SidebarTabLinks = {
 	'User Guides': '/docs/iot-hub/user-guides/',
 	'Contribution Guides': '/docs/iot-hub/contribution-guides/',
@@ -4121,6 +4164,7 @@ export const sidebarTabLinksByPrefix: ReadonlyArray<[string, SidebarTabLinks]> =
 	['/docs/iot-gateway/', gwSidebarTabLinks],
 	['/docs/license-server/', licenseSidebarTabLinks],
 	['/docs/iot-hub/', iotHubSidebarTabLinks],
+	['/docs/cli/', cliSidebarTabLinks],
 	['/docs/', opensourceSidebarTabLinks],
 ];
 
@@ -4142,4 +4186,5 @@ export const sidebar: SidebarConfig = [
 	...trendzSidebar,
 	...licenseSidebar,
 	...iotHubSidebar,
+	...cliSidebar,
 ];
