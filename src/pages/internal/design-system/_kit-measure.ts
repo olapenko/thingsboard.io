@@ -7,7 +7,7 @@
  *   figure's first child or the element `data-m-el` names, written into its `.kit-m`.
  * - `data-var="--token"`: the token's computed value, as the element's text.
  * - `data-ratios`: the contrast the accent scheme around it keeps, for each text role on its ground.
- * - `data-chip="text|ground|dark-ground"` on a palette swatch: its hex and contrast, into the element
+ * - `data-chip="text|ground|dark-ground|none"` on a palette swatch: its hex and contrast, into the element
  *   after it.
  */
 
@@ -113,6 +113,15 @@ function measure() {
 			)
 			.join('')}`;
 		const mode = chip.dataset.chip;
+		const value = document.createElement('code');
+		value.textContent = hex;
+		out.innerHTML = '';
+		chip.title = cs.getPropertyValue(chip.dataset.token ?? '').trim();
+		// A colour nothing is read against: its hex alone.
+		if (mode === 'none') {
+			out.append(value);
+			return;
+		}
 		const against =
 			mode === 'ground'
 				? cs.getPropertyValue('--color-text').trim()
@@ -123,14 +132,10 @@ function measure() {
 		const n = parseFloat(r);
 		const grade = n >= 4.5 ? 'text' : n >= 3 ? 'graphic' : 'low';
 		const label = mode === 'ground' ? 'text on it' : mode === 'dark-ground' ? 'white on it' : 'on ground';
-		out.innerHTML = '';
-		const value = document.createElement('code');
-		value.textContent = hex;
 		const meter = document.createElement('span');
 		meter.dataset.grade = grade;
 		meter.textContent = `${r} ${label}`;
 		out.append(value, meter);
-		chip.title = cs.getPropertyValue(chip.dataset.token ?? '').trim();
 	});
 }
 

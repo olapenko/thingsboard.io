@@ -1,7 +1,7 @@
 import { markBySrc } from '@data/marks';
 import { productsSubmenu } from '@data/navigation';
 import { FOOTER_ECOSYSTEM, FOOTER_PLATFORMS } from '@data/footer-map';
-import { glyphOf, menuBadgeOf } from '@data/product-badges';
+import { menuBadgeOf, tileOf, type ProductTile } from '@data/product-badges';
 import { homeProducts } from '@data/homeProducts';
 import { homeEcosystem, type EcosystemItem } from '@data/homeEcosystem';
 import { installProducts } from '@data/installationsHub';
@@ -26,17 +26,19 @@ import {
  * shows up in a matrix's `unmatched` rather than being dropped.
  */
 
-export type Row = Exclude<ProductId, 'thingsboard' | 'agent' | 'other'> | 'offline';
+export type Row = Exclude<ProductId, 'thingsboard' | 'agent' | 'other'> | 'cli' | 'offline';
 
 export const ROWS: { id: Row; label: string }[] = [
 	...PRODUCTS.filter((p) => !['thingsboard', 'agent', 'other'].includes(p.id)).map((p) => ({
 		id: p.id as Row,
 		label: p.label,
 	})),
+	{ id: 'cli', label: 'ThingsBoard CLI' },
 	{ id: 'offline', label: 'Offline Mode (add-on)' },
 ];
 
 const ROW_BY_NAME: [RegExp, Row][] = [
+	[/\bcli\b/i, 'cli'],
 	[/cloud/i, 'cloud'],
 	[/edge/i, 'edge'],
 	[/gateway/i, 'gateway'],
@@ -92,76 +94,47 @@ export function ecosystemCell(
 	};
 }
 
+/** A product's tile in words: "tint · edge · var(--tint-edge)". */
+const tileWord = (t: ProductTile) => [t.fill, glyphWord(t), t.accent].filter(Boolean).join(' · ');
+/** A product's tile as the footer and the docs hub draw it. */
+const tileCell = (name: string): Cell => {
+	const t = tileOf(name);
+	return { kind: 'mark', name, mark: { size: 40, ...t }, caption: tileWord(t) };
+};
+
 export const NEW_SURFACES: Surface[] = [
 	{
 		id: 'menu',
 		label: 'Menu',
 		source: 'data/navigation.ts · product-badges.ts menuBadgeOf · SiteMenu.astro .sm__badge',
-		note: 'Products and Docs: the badge in CSS (32px) with its glyph from the sprite, not a Mark. Light theme.',
+		note: 'Products and Docs: the tile in CSS (40px) with its glyph from the sprite, not a Mark. Light theme.',
 		cells: productsSubmenu.groups
 			.flatMap((g) => g.items)
 			.map((item): Cell => {
 				const b = menuBadgeOf(item.heading);
-				return b
-					? {
-							kind: 'menu',
-							name: item.heading,
-							fill: b.fill,
-							hue: b.hue,
-							glyph: b.glyph,
-							size: b.size,
-							caption: `${b.fill} · ${b.glyph.split('/').pop()?.replace('.svg', '')} · ${b.hue}`,
-						}
-					: { kind: 'nav', name: item.heading, src: item.icon ?? '', caption: 'nav icon' };
+				return {
+					kind: 'menu',
+					name: item.heading,
+					...b,
+					caption: tileWord(tileOf(item.heading)),
+				};
 			}),
 	},
 	{
 		id: 'footer',
 		label: 'Footer map',
-		source: 'data/footer-map.ts · FooterMap.astro',
+		source: 'data/footer-map.ts · product-badges.ts PRODUCT_TILES · FooterMap.astro',
 		dark: true,
-		note: 'Mark 40: the platforms solid in their hue, the ecosystem a wash of the dark menu’s lighter hues.',
-		cells: [
-			...FOOTER_PLATFORMS.map((p): Cell => ({
-				kind: 'mark',
-				name: p.name,
-				mark: { size: 40, logo: 'thingsboard', accent: p.hue },
-				caption: `solid · logo · ${p.hue}`,
-			})),
-			...FOOTER_ECOSYSTEM.map((p): Cell => {
-				const g = glyphOf(p);
-				return {
-					kind: 'mark',
-					name: p.name,
-					mark: { size: 40, fill: 'wash', accent: p.hue, ...g },
-					caption: `wash · ${glyphWord(g)} · ${p.hue}`,
-				};
-			}),
-		],
+		note: 'Mark 40, the menu’s tiles: the platforms solid, the ecosystem on a tint, the mobile app on glass, the CLI on its waves.',
+		cells: [...FOOTER_PLATFORMS, ...FOOTER_ECOSYSTEM].map((p) => tileCell(p.name)),
 	},
 	{
 		id: 'docs-hub',
 		label: 'Docs hub',
-		source: 'data/docs-hub.ts · DocsHubProducts.astro',
+		source: 'data/docs-hub.ts · product-badges.ts PRODUCT_TILES · DocsHubProducts.astro',
 		parked: true,
-		note: 'The footer’s badges at the docs’ sizes: the platforms 40, the ecosystem 36. Parked (not shipping).',
-		cells: [
-			...DOCS_HUB_PLATFORMS.map((p): Cell => ({
-				kind: 'mark',
-				name: p.heading,
-				mark: { size: 40, logo: 'thingsboard', accent: p.mark.hue },
-				caption: `solid · logo · ${p.mark.hue}`,
-			})),
-			...DOCS_HUB_ECOSYSTEM.map((p): Cell => {
-				const g = glyphOf(p.mark);
-				return {
-					kind: 'mark',
-					name: p.heading,
-					mark: { size: 36, fill: 'wash', accent: p.mark.hue, ...g },
-					caption: `wash · ${glyphWord(g)} · ${p.mark.hue}`,
-				};
-			}),
-		],
+		note: 'Mark 40, the menu’s tiles, on the page’s own ground. Parked (not shipping).',
+		cells: [...DOCS_HUB_PLATFORMS, ...DOCS_HUB_ECOSYSTEM].map((p) => tileCell(p.heading)),
 	},
 	{
 		id: 'home',

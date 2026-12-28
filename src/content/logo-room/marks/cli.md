@@ -19,7 +19,7 @@ guideline:
   dark: Colour tile, violet
   small: The glyph, in violet
   dont:
-    - Use it outside the AI section
+    - 'Use the violet tile outside the AI section: the menu and the footer have one of their own, in the Menu alignment set'
 actions:
   - kind: build
     what: 'the AI section’s violet from --color-product-cli, in place of the literal in ai-visual.ts, once Round 1 is decided'

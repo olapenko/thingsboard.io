@@ -1,63 +1,66 @@
-import { FOOTER_ECOSYSTEM, FOOTER_PLATFORMS, type FooterProduct } from '@data/footer-map';
-import { markBySrc, type MarkName } from '@data/marks';
+import type { MarkName } from '@data/marks';
 
 /**
- * A product's badge (`ui/Mark`), one per product wherever products are listed — the footer's map, the
- * menu's Products and Docs, the docs hub: the two platforms as the ThingsBoard logo on a solid tile in
- * their hue, the ecosystem as its own glyph on a wash of its hue. The products and hues are the
- * footer map's (`FOOTER_PLATFORMS`, `FOOTER_ECOSYSTEM`), found by the name the menu gives them too.
+ * THE PRODUCT TILES: one per product, by the name the menu and the footer give it, wherever products
+ * are listed (the menu's Products and Docs, the footer's map, the docs hub, the Components page). They
+ * are the live site's set, in force since 13 November 2026; the decisions behind each are the Logo Room's
+ * (`content/logo-room/sets/menu-alignment.md`).
+ *
+ * The two ways to run the platform are the ThingsBoard logo on a solid tile. A product with a logo of its
+ * own stands on a tint of its hue. The mobile app wears the ThingsBoard logo on glass, an app icon's tile.
  */
-export interface ProductBadge {
-	fill: 'solid' | 'wash';
-	accent: string;
+export interface ProductTile {
+	fill: 'solid' | 'tint' | 'glass' | 'waves';
+	/** The tile's hue. Glass and waves carry their own colours. */
+	accent?: string;
 	logo?: 'thingsboard';
-	icon?: string;
 	product?: Exclude<MarkName, 'thingsboard'>;
 }
 
-/** An ecosystem badge's glyph: the ThingsBoard logo (the Mobile App's), a tabler icon, or the product's logo. */
-export const glyphOf = (p: FooterProduct): Pick<ProductBadge, 'logo' | 'icon' | 'product'> =>
-	p.icon === 'mark'
-		? { logo: 'thingsboard' }
-		: p.icon.startsWith('tabler:')
-			? { icon: p.icon }
-			: { product: markBySrc(p.icon) as Exclude<MarkName, 'thingsboard'> };
+export const PRODUCT_TILES = {
+	ThingsBoard: { fill: 'solid', accent: '#178649', logo: 'thingsboard' },
+	'ThingsBoard Cloud': { fill: 'solid', accent: '#3d50f5', logo: 'thingsboard' },
+	'ThingsBoard CLI': { fill: 'waves', product: 'cli' },
+	Edge: { fill: 'tint', accent: 'var(--tint-edge)', product: 'edge' },
+	'IoT Gateway': { fill: 'tint', accent: 'var(--tint-gateway)', product: 'gateway' },
+	'Mobile Application': { fill: 'glass', logo: 'thingsboard' },
+	'Trendz Analytics': { fill: 'tint', accent: 'var(--tint-trendz)', product: 'trendz' },
+	TBMQ: { fill: 'tint', accent: 'var(--tint-tbmq)', product: 'tbmq' },
+	// No list draws it: the menu and the footer link the IoT Hub by name. Kept for the Logo Room's record.
+	'IoT Hub': { fill: 'tint', accent: '#f59e0b', product: 'iot-hub' },
+} as const satisfies Record<string, ProductTile>;
+
+/** The tile of the product named `name`, as `ui/Mark` takes it. A name with no tile fails the build. */
+export function tileOf(name: string): ProductTile {
+	const tile = (PRODUCT_TILES as Record<string, ProductTile>)[name];
+	if (!tile) throw new Error(`[product-badges] no tile for "${name}"`);
+	return tile;
+}
 
 /**
  * The menu's badge: the same tile in CSS (`SiteMenu.astro`, `.sm__badge`) with its glyph from the nav
  * sprite (`nav/badge-*.svg`, Mark's artwork cropped to Mark's boxes), not an inline `ui/Mark`. The menu
- * draws 14 badges on two surfaces on every page; inlined, their artwork was 147 KB of HTML (35 KB
- * gzipped) a page. `glyph` is the sprite file; `wide` is TBMQ's long logo, given a wider box.
+ * draws 16 badges on two surfaces on every page; inlined, their artwork was 147 KB of HTML (35 KB
+ * gzipped) a page. `glyph` is the sprite file.
  */
 export interface MenuBadge {
-	fill: 'solid' | 'wash';
-	hue: string;
+	fill: ProductTile['fill'];
+	hue?: string;
 	glyph: string;
-	/** The glyph's box in a 32px tile, Mark's at 32: the logo 20, a product 23, a wide product 26. */
+	/** The glyph's box in px on the 40px tile, as Mark draws it at 40 (`GLYPH_SIZE`). */
 	size: number;
-	wide?: boolean;
 }
 
-const BADGE_GLYPH = '/src/assets/images/landings/nav/badge-';
+/** 28 for the logo and a product, 32 for TBMQ, the wide one; the CLI's own share of its tile (`marks.ts`). */
+const GLYPH_SIZE: Partial<Record<MarkName, number>> = { tbmq: 32, cli: 26.25 };
 
-/** The menu badge of the product named `name`; undefined for a name that is no product, or a tabler glyph. */
-export function menuBadgeOf(name: string): MenuBadge | undefined {
-	const platform = FOOTER_PLATFORMS.find((p) => p.name === name);
-	if (platform) return { fill: 'solid', hue: platform.hue, glyph: `${BADGE_GLYPH}thingsboard.svg`, size: 20 };
-	const eco = FOOTER_ECOSYSTEM.find((p) => p.name === name);
-	if (!eco) return undefined;
-	const glyph = glyphOf(eco);
-	if (glyph.logo) return { fill: 'wash', hue: eco.hue, glyph: `${BADGE_GLYPH}thingsboard.svg`, size: 20 };
-	if (!glyph.product) return undefined;
-	const wide = glyph.product === 'tbmq';
-	return { fill: 'wash', hue: eco.hue, glyph: `${BADGE_GLYPH}${glyph.product}.svg`, size: wide ? 26 : 23, wide };
-}
-
-/** The badge of the product named `name`, or undefined for a name that is no product. */
-export function badgeOf(name: string): ProductBadge | undefined {
-	const platform = FOOTER_PLATFORMS.find((p) => p.name === name);
-	if (platform) return { fill: 'solid', accent: platform.hue, logo: 'thingsboard' };
-	const eco = FOOTER_ECOSYSTEM.find((p) => p.name === name);
-	if (eco) return { fill: 'wash', accent: eco.hue, ...glyphOf(eco) };
-	return undefined;
+/** The menu badge of the product named `name`. */
+export function menuBadgeOf(name: string): MenuBadge {
+	const { fill, accent, logo, product } = tileOf(name);
+	return {
+		fill,
+		hue: accent,
+		glyph: `/src/assets/images/landings/nav/badge-${logo ?? product}.svg`,
+		size: (product && GLYPH_SIZE[product]) ?? 28,
+	};
 }

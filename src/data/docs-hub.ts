@@ -1,4 +1,3 @@
-import { FOOTER_ECOSYSTEM, FOOTER_PLATFORMS, type FooterProduct } from '@data/footer-map';
 import { docsSubmenu, type SubMenuItem } from '@data/navigation';
 
 /**
@@ -11,19 +10,10 @@ import { docsSubmenu, type SubMenuItem } from '@data/navigation';
  * page itself (`docs/index.mdx`), as other docs pages write theirs.
  */
 
-/** A product's docs, with the badge the footer's map gives the product (found by its name). */
-export interface DocsHubProduct extends SubMenuItem {
-	mark: FooterProduct;
-}
-
-const group = (name: string): DocsHubProduct[] => {
+const group = (name: string): SubMenuItem[] => {
 	const found = docsSubmenu.groups.find((g) => g.name === name);
 	if (!found) throw new Error(`[docs-hub] the Docs menu has no "${name}" group`);
-	return found.items.map((item) => {
-		const mark = [...FOOTER_PLATFORMS, ...FOOTER_ECOSYSTEM].find((p) => p.name === item.heading);
-		if (!mark) throw new Error(`[docs-hub] the footer's map has no product named "${item.heading}"`);
-		return { ...item, mark };
-	});
+	return found.items;
 };
 
 export const DOCS_HUB_PLATFORMS = group('IoT platforms');

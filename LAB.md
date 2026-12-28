@@ -158,9 +158,10 @@ from this branch's diff (the stage's opener and the workbench copy stay on `lab`
 
 **Chrome round 2 (`feat/menu-logos`, 5 Oct), notes for the FE review.** The menu's case studies by
 logo (`customer-logo/`, Super Bock's made from its study's artwork), 25 menu icons re-cropped to their
-ink (sprite regenerated), the products' badges in Products and Docs (`data/product-badges`, a new
-32 step in `ui/Mark`; the menu repeats Mark's dark wash values for the dark theme and the over-hero
-panel — `badges-on-dark` — because those grounds carry no `data-surface`), the map on four equal
+ink (sprite regenerated), the products' badges in Products and Docs (`data/product-badges`; since
+28 Dec 2026 the live set's tiles, 40, their fills shared with `ui/Mark` in `_product-tile.scss`; the menu
+states the dark ones itself for the dark theme and the over-hero panel — `badges-on-dark` — because
+those grounds carry no `data-surface`), the map on four equal
 tracks, the footer newsletter on upstream's `bindMailerLiteForm` (#710) with its thanks and error,
 the docs footer's "Get help", the phone promo bar. **CRM work, outside this repo:** the contact form's
 `devices` field (new with the redesign) reaches Formspree but has no CRM field yet — marked in
@@ -175,16 +176,14 @@ check's bare reply. `git grep -n "INTEGRATION NOTE\|WORK NEEDED"` lists them all
 `feat/menu-logos`) and merged into `lab`, so `/docs/` on lab shows it; `handoff` keeps the Community
 Edition introduction there. The chrome layer's commit message names the branch. To pick it up: rebase
 `feat/docs-hub` onto `handoff` (its only shared file with the chrome is `data/menu-featured.ts`, the
-Docs bar), then open it as its own PR. Known gap if it ships: in the docs' dark theme its wash badges
-need the menu's dark values (`badges-on-dark` in `SiteMenu.astro`), since docs pages set no
-`data-surface`.
+Docs bar), then open it as its own PR.
 
 - *What it does.* `/docs/` stops being the Community Edition introduction and becomes the hub, built
   as the other docs pages are: the hero with Getting Started and Why ThingsBoard?, the products by
-  the Docs menu's own groups with the footer's badges, drawn as
+  the Docs menu's own groups with the products' tiles, drawn as
   LinkCards (`DocsHubProducts`), a quiet "Running Community Edition? Its docs ›" line under
   ThingsBoard, and the intro's ListCards (Learn, Reference, What's new, Need help?). The Docs menu's bar becomes Getting started and **All documentation ›** (the hub); the
-  CLI leaves it. No "Start here" of first stops: the page's job is the choice.
+  CLI leaves the bar and is a row of the ecosystem, as on the live site. No "Start here" of first stops: the page's job is the choice.
 - *Why `/docs/` and not a new address.* It is the one Community page indexed as itself
   (`selfCanonical`, #341): old links, `/sitemap` and search already send "ThingsBoard docs" there.
   A hub at `/docs/overview/` would start with no inbound links and leave them on a retired edition.

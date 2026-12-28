@@ -178,11 +178,13 @@ export const logoSetTileSchema = z.object({
 	 * `fill` for its kind. Left out, as every tile of its kind.
 	 */
 	scale: z.number().min(40).max(90).optional(),
-	/** The tile's colour, where it is not the mark's own first colour. */
-	hue: tileHexSchema.optional(),
+	/** The tile's colour, where it is not the mark's own first colour: a hex, or a token (the `--tint-*`). */
+	hue: colourValueSchema.optional(),
 	/** The drawing's colour, for one drawn in `currentColor`; left out, the tile's own ink. */
 	ink: tileHexSchema.optional(),
-	/** What changes against the tile that ships, in a line. */
+	/** Its one line of description in the lists: the menu's and the footer's. */
+	line: z.string().max(60).optional(),
+	/** What changes against the set it is based on, in a line. */
 	change: z.string().optional(),
 	/**
 	 * Where the tile stands in this set, where it is not the set's own status: `legacy` for a mark the
@@ -261,7 +263,9 @@ export type LogoRound = z.infer<typeof logoRoundSchema>;
  * it and saying only where it departs. A round is a different thing: a review of candidates for a mark
  * or two.
  *
- *   - `shipped`: the set the live pages draw. One record, and every other set starts from it.
+ *   - `shipped`: the set the live pages draw. One record: the Studio and the Overview open on it. When a
+ *     proposal ships, its record becomes the shipped one, with the values that went live, and the set it
+ *     replaced becomes `legacy`.
  *   - `proposed`: a set under review; nothing in it is built yet.
  *   - `legacy`: a set that shipped once, kept on record.
  */
@@ -270,9 +274,11 @@ export const logoSetSchema = z.object({
 	/** Its name in the list of sets: a word or two. */
 	name: z.string().max(24),
 	status: z.enum(LOGO_SET_STATUSES),
-	/** The set it starts from: what it does not say, it takes from there. Left out, the shipped set. */
+	/** The set it starts from, and replaces once it ships: the Overview's Before. */
 	basedOn: z.string().optional(),
 	opened: z.coerce.date().optional(),
+	/** The day it went live. */
+	shipped: z.coerce.date().optional(),
 	title: z.string(),
 	/** Its annotation in the Studio, under the set's name. */
 	summary: z.string(),
@@ -290,7 +296,7 @@ export const logoSetSchema = z.object({
 	 * THE SET'S FILL: how much of its tile the artwork takes, in percent. `base` is every kind's share; a
 	 * kind named beside it — the logomark, an icon, a product's glyph, a wide product's glyph — is a rule
 	 * of its own. It holds for every tile in the set: a fill is the set's, not a tile's. Left out, the
-	 * ladder the tile component ships (a product at 70, the logomark and an icon at 59, wide art at 80).
+	 * ladder the tile component ships (artwork at 70, wide art at 80).
 	 */
 	fill: z
 		.object({

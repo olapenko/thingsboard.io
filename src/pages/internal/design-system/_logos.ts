@@ -4,10 +4,11 @@ import { basename, join, relative } from 'node:path';
 import spriteManifest from '@root/assets/images/landings/nav-sprite.manifest.json';
 import { ICONS } from '@root/pages/open-graph/_assets/icons';
 import { MARKS, markBySrc, type MarkName } from '@data/marks';
+import type { MenuBadge } from '@data/product-badges';
 
 /** A `ui/Mark` call, as a surface makes it: the props, so a page can redraw that surface's tile. */
 export type MarkSize = 36 | 40 | 48 | 64 | 72 | 80 | 88;
-export type Fill = 'solid' | 'white' | 'wash' | 'neutral';
+export type Fill = 'solid' | 'white' | 'wash' | 'neutral' | 'tint' | 'glass' | 'waves';
 export interface MarkSpec {
 	size: MarkSize;
 	fill?: Fill;
@@ -80,7 +81,7 @@ export type Cell = { name: string; caption: string } & (
 			second?: string;
 			lift?: boolean;
 	  }
-	| { kind: 'menu'; fill: 'solid' | 'wash'; hue: string; glyph: string; size: number }
+	| ({ kind: 'menu' } & MenuBadge)
 	| { kind: 'nav'; src: string }
 	| { kind: 'img'; src: string; px: number; ground?: string }
 	| { kind: 'none'; why: string }
@@ -208,8 +209,8 @@ export const SOURCES: LogoSource[] = [
 		dir: 'src/assets/images/landings/nav',
 		only: /^(thingsboard-[a-z]-icon|gateway-icon|tbmq-icon|trendz-icon|badge-[a-z]+)\.svg$/,
 		label: 'landings/nav/',
-		via: 'The nav sprite (public/nav-sprite.svg), drawn by NavIcon. The badge-* files are the menu’s badge glyphs, their paths built from a prefix by menuBadgeOf; the *-icon files are named by the menu and footer data.',
-		// The badges are named by the prefix their paths are built from (`BADGE_GLYPH` in product-badges).
+		via: 'The nav sprite (public/nav-sprite.svg), drawn by NavIcon. The badge-* files are the menu’s badge glyphs, their paths built from a prefix by menuBadgeOf; the *-icon files are named by the menu data.',
+		// The badges are named by the prefix their paths are built from (`menuBadgeOf` in product-badges).
 		needles: ({ stem }) => (stem.startsWith('badge-') ? ['landings/nav/badge-'] : []),
 	},
 	{

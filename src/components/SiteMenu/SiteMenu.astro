@@ -213,7 +213,7 @@ const pathname = Astro.url.pathname;
 		// link keeps round its own (`.sm__link`'s 10), so the first link's mark stands under them.
 		// Measured, because the row sits after the wordmark, whose width changes with the window.
 		// Where the window is too narrow for the widest section there (four columns, Solutions: from
-		// 1200 to about 1266), the panel starts as far left as that section needs — the same start for
+		// 1200 to about 1300), the panel starts as far left as that section needs — the same start for
 		// every section, so a column's edge stays put from one to the next.
 		const LINK_INSET = 10;
 		const MAX_COLUMNS = 4; // `.sm__one-sec`'s cap
@@ -585,6 +585,7 @@ const pathname = Astro.url.pathname;
 
 <style is:global lang="scss">
 	@use '../../styles/variables' as *;
+	@use '../../styles/product-tile' as *;
 
 	// ---------------------------------------------------------------------------------------------
 	// THE TOKENS. One set for every surface; the grounds below reassign them.
@@ -606,18 +607,18 @@ const pathname = Astro.url.pathname;
 		// and taken down to the text's weight; whole on hover.
 		--sm-logo-filter: brightness(0);
 		--sm-logo-ink: 0.62;
-		// THE GRID of a section's rows, on every surface: an icon column 32 wide (a 24 mark centred in it,
-		// a product's 32 filling it), 12 to the text, so a row's text starts at the same place whatever
-		// the section; in the sheet, a single-line row is 56 tall, the list's row.
+		// THE GRID of a section's rows, on every surface: an icon column 32 wide with a 24 mark centred in
+		// it, or 40 filled by a product's tile (Products, Docs), then 12 to the text; in the sheet, a
+		// single-line row is 56 tall, the list's row.
 		--sm-icon-col: 32px;
 		--sm-icon-gap: 12px;
 		--sm-row: 56px;
 		// THE PANEL'S COLUMNS: one width and one gap for every column of every section, between two
 		// columns of a list and between two lists alike, so the open sections tile one grid — moving
-		// from Products to Solutions, a column's edge stays where it was. 236 is the widest of their
-		// links (a product's line, "Environment monitoring"). A longer link wraps rather than widening
-		// its column.
-		--sm-col: 236px;
+		// from Products to Solutions, a column's edge stays where it was. 244 is the widest of their
+		// links (a product's line beside its 40 tile, "Data analytics and Prediction") but the CLI's, whose
+		// line widens its own column, in Products and Docs, rather than wrap (`.sm__cols`).
+		--sm-col: 244px;
 		--sm-gutter: 24px;
 		// THE MOVES between sections (the line under the row, the panel's height):
 		// one length and curve, `GLIDE_MS` / `GLIDE_EASE` in the script.
@@ -635,13 +636,19 @@ const pathname = Astro.url.pathname;
 		--sm-logo-ink: 0.78;
 	}
 
-	// THE PRODUCTS' BADGES ON A DARK GROUND: the wash at the hue's 14%, the glyph in the hue itself —
-	// `ui/Mark`'s own dark values — wherever the menu's ground is dark: the dark theme (panel,
+	// THE PRODUCTS' BADGES ON A DARK GROUND, wherever the menu's is dark: the dark theme (panel,
 	// dropdowns, sheet) and the one panel over a dark hero. A solid badge is the same on either ground.
 	@mixin badges-on-dark {
-		.sm__badge--wash {
-			background-color: color-mix(in srgb, var(--badge-hue) 14%, transparent);
-			color: var(--badge-hue);
+		.sm__badge--tint {
+			@include tile-tint-dark(var(--badge-hue), var(--sm-surface));
+		}
+
+		.sm__badge--glass {
+			@include tile-glass-dark(var(--sm-surface));
+		}
+
+		.sm__badge--waves {
+			@include tile-waves-dark(var(--sm-surface));
 		}
 	}
 
@@ -891,13 +898,13 @@ const pathname = Astro.url.pathname;
 	}
 
 	// A group's one list, folded into columns of `--rows` (`SiteMenuSection`): down, then across, on
-	// the panel's one column (`--sm-col`); the rows are shared across a list's columns, so a two-line
-	// link keeps its neighbours level.
+	// the panel's one column (`--sm-col`), which grows to keep a longer link on one line; the rows are
+	// shared across a list's columns, so a link keeps its neighbours level.
 	.sm__cols {
 		display: grid;
 		grid-auto-flow: column;
 		grid-template-rows: repeat(var(--rows, 1), auto);
-		grid-auto-columns: var(--sm-col);
+		grid-auto-columns: minmax(var(--sm-col), max-content);
 		gap: 0 var(--sm-gutter);
 		margin: 0;
 		padding: 0;
@@ -933,7 +940,7 @@ const pathname = Astro.url.pathname;
 		}
 	}
 
-	// The mark's box is square at the section's size (`--sm-mark`, 24 or Products' 32), whatever the
+	// The mark's box is square at the section's size (`--sm-mark`, 24 or a product tile's 40), whatever the
 	// art's own ratio: a few of the use cases' icons are taller than wide, and set by width alone
 	// they made their rows taller than the rest.
 	.sm__link-icon {
@@ -941,7 +948,7 @@ const pathname = Astro.url.pathname;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: var(--sm-icon-col);
+		width: max(var(--sm-icon-col), var(--sm-mark, 24px));
 		height: var(--sm-mark, 24px);
 		padding-top: 1px;
 
@@ -950,41 +957,46 @@ const pathname = Astro.url.pathname;
 		}
 	}
 
+	// The section and its promotions, whose icons centre in the same column.
 	[data-sm-section='nav-products'],
-	[data-sm-section='nav-docs'] {
-		--sm-mark: 32px;
+	[data-sm-section='nav-products'] ~ .sm__promos,
+	[data-sm-section='nav-docs'],
+	[data-sm-section='nav-docs'] ~ .sm__promos {
+		--sm-mark: 40px;
 	}
 
-	// A PRODUCT'S BADGE (Products, Docs): `ui/Mark`'s tile in CSS — 32 square, 32% corners, the solid
-	// one's sheen — with its glyph from the nav sprite (`menuBadgeOf` in `product-badges`), so the menu
-	// carries a `<use>` per badge rather than the artwork. Solid: the hue, the logo white. Wash: the hue
-	// at 12% on the menu's surface, a logo glyph in the hue taken toward black — the hues are the
-	// footer's, picked for a dark ground, and Mobile's #4ade80 on its own wash read 1.6:1. Product
-	// glyphs draw in their own colours. Dark grounds: `badges-on-dark`.
+	// A PRODUCT'S BADGE (Products, Docs): `ui/Mark`'s tile at 40 in CSS, its fills the same mixins, with
+	// its glyph from the nav sprite (`menuBadgeOf` in `product-badges`), so the menu carries a `<use>` per
+	// badge rather than the artwork. A product's glyph draws in its own colours, the ThingsBoard logo in
+	// the tile's. Dark grounds: `badges-on-dark`.
 	.sm__badge {
 		display: inline-grid;
 		flex: none;
 		place-items: center;
-		width: 32px;
-		height: 32px;
+		width: 40px;
+		height: 40px;
 		border-radius: 32%;
 	}
 
 	.sm__badge--solid {
-		background-color: var(--badge-hue);
-		background-image: linear-gradient(
-			155deg,
-			rgba(255, 255, 255, 0.22) 0%,
-			rgba(255, 255, 255, 0) 55%,
-			rgba(0, 0, 0, 0.06) 100%
-		);
-		color: #fff;
+		@include tile-solid(var(--badge-hue));
 	}
 
-	.sm__badge--wash {
-		background-color: color-mix(in srgb, var(--badge-hue) 12%, var(--sm-surface));
-		color: color-mix(in srgb, var(--badge-hue) 55%, #0b1410);
+	.sm__badge--tint {
+		@include tile-tint(var(--badge-hue), var(--sm-surface));
 	}
+
+	.sm__badge--glass {
+		@include tile-glass;
+	}
+
+	.sm__badge--waves {
+		color: var(--sm-ink);
+		@include tile-waves(var(--sm-surface));
+		@include tile-waves-run;
+	}
+
+	@include tile-waves-keyframes;
 
 	// The glyph takes the tile's colour, not the row's accent (`.sm__link svg.nav-icon`), in a SQUARE
 	// box as Mark draws it: the artwork's box (`marks.ts`) is fitted inside and centred, and what a
@@ -1654,7 +1666,7 @@ const pathname = Astro.url.pathname;
 
 		.sm__promo-icon {
 			box-sizing: content-box;
-			padding-inline: calc((var(--sm-icon-col) - 18px) / 2);
+			padding-inline: calc((max(var(--sm-icon-col), var(--sm-mark, 24px)) - 18px) / 2);
 		}
 
 		.sm__promo--feat {

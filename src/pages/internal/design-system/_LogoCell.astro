@@ -29,13 +29,12 @@ const cycleStyle = cycle
 const cycleClass = cycle && ['lc--cycle', `lc--cycle-${cycle.on}`];
 
 /**
- * A draft's artwork at Mark's step for its size (Mark's `$mark-ladder`: `product`, `wide` for art wider
- * than 3:2, `icon` for a glyph), cropped to `art`.
+ * A draft's artwork at Mark's step for its size (Mark's `$mark-ladder`: `art`, and `wide` for art wider than
+ * 3:2), cropped to `art`. An `icon` step is `art` too; it is named apart because a set can size its icons.
  */
-const PRODUCT_PX: Record<number, number> = { 36: 26, 40: 28, 48: 34, 64: 44, 72: 50, 80: 56, 88: 62 };
+const ART_PX: Record<number, number> = { 36: 26, 40: 28, 48: 34, 64: 44, 72: 50, 80: 56, 88: 62 };
 const WIDE_PX: Record<number, number> = { 36: 29, 40: 32, 48: 38, 64: 51, 72: 58, 80: 64, 88: 70 };
-const ICON_PX: Record<number, number> = { 36: 24, 40: 24, 48: 28, 64: 40, 72: 44, 80: 48, 88: 52 };
-const STEP_PX = { product: PRODUCT_PX, wide: WIDE_PX, icon: ICON_PX };
+const STEP_PX = { product: ART_PX, wide: WIDE_PX, icon: ART_PX };
 const artPx =
 	c.kind === 'draft' ? (c.scale ? Math.round((c.size * c.scale) / 10) / 10 : STEP_PX[c.step ?? 'product'][c.size]) : 0;
 const draftSvg =
@@ -66,7 +65,10 @@ const draftSvg =
 	</span>
 )}
 {c.kind === 'menu' && (
-	<span class:list={['lc-mb', `lc-mb--${c.fill}`]} style={`--badge-hue: ${c.hue}; --badge-glyph: ${c.size}px`}>
+	<span
+		class:list={['lc-mb', `lc-mb--${c.fill}`]}
+		style={`${c.hue ? `--badge-hue: ${c.hue}; ` : ''}--badge-glyph: ${c.size}px`}
+	>
 		<NavIcon src={c.glyph} size={c.size} />
 	</span>
 )}
@@ -100,6 +102,7 @@ const draftSvg =
 
 <style lang="scss">
 	@use 'sass:math';
+	@use '../../../styles/product-tile' as *;
 
 	.lc {
 		display: inline-flex;
@@ -172,14 +175,13 @@ const draftSvg =
 		color: var(--lc-ink);
 	}
 
-	// The menu's badge, as SiteMenu.astro's `.sm__badge` draws it on the light menu (copied, since that
-	// sheet only loads with the menu): 32 square, 32% corners; solid the hue with the sheen; wash the hue
-	// at 12% with the glyph taken toward black.
+	// The menu's badge, as SiteMenu.astro's `.sm__badge` draws it on the light menu (that sheet only loads
+	// with the menu): 40 square, 32% corners, the fills from the same mixins.
 	.lc-mb {
 		display: inline-grid;
 		place-items: center;
-		width: 32px;
-		height: 32px;
+		width: 40px;
+		height: 40px;
 		border-radius: 32%;
 
 		:global(svg.nav-icon) {
@@ -190,20 +192,24 @@ const draftSvg =
 	}
 
 	.lc-mb--solid {
-		background-color: var(--badge-hue);
-		background-image: linear-gradient(
-			155deg,
-			rgba(255, 255, 255, 0.22) 0%,
-			rgba(255, 255, 255, 0) 55%,
-			rgba(0, 0, 0, 0.06) 100%
-		);
-		color: #fff;
+		@include tile-solid(var(--badge-hue));
 	}
 
-	.lc-mb--wash {
-		background-color: color-mix(in srgb, var(--badge-hue) 12%, #fff);
-		color: color-mix(in srgb, var(--badge-hue) 55%, #0b1410);
+	.lc-mb--tint {
+		@include tile-tint(var(--badge-hue), #fff);
 	}
+
+	.lc-mb--glass {
+		@include tile-glass;
+	}
+
+	.lc-mb--waves {
+		color: #17181c;
+		@include tile-waves(#fff);
+		@include tile-waves-run;
+	}
+
+	@include tile-waves-keyframes;
 
 	.lc-img {
 		display: inline-grid;
@@ -281,8 +287,8 @@ const draftSvg =
 		color: var(--lc-accent);
 	}
 
-	// THE TILES A ROUND DRAWS OF ITS OWN (`tiles` in a round's record). The first to use them is the Menu
-	// alignment round: the site menu's list tiles (`_badge.scss` and `SiteMenu` on the menu branch).
+	// THE TILES A SET DRAWS OF ITS OWN (`tiles` in a set's record). The first to use them is Menu
+	// alignment: the site menu's list tiles (`_badge.scss` and `SiteMenu` on the live site).
 	// Tint: the mark's colour lit from above, 6% at the top to 20% at the foot, on an opaque ground.
 	.lc-draft--tint {
 		background-color: #fff;
@@ -303,7 +309,7 @@ const draftSvg =
 
 	// Waves: the AI mark's colours as one long slanted gradient, each colour two tiles wide, so the tile
 	// shows one soft colour passing into the next. The layer is two repeats wide: sliding it by half its
-	// width loops without a seam, once in 5s (the menu takes 12s; the round proposes it quicker). 16% strong, as
+	// width loops without a seam, once in 12s, as the menu runs it. 16% strong, as
 	// on a light ground; at rest under reduced motion.
 	.lc-draft--waves {
 		position: relative;
@@ -327,7 +333,7 @@ const draftSvg =
 
 		@media (prefers-reduced-motion: no-preference) {
 			&::before {
-				animation: lc-waves 5s linear infinite;
+				animation: lc-waves 12s linear infinite;
 			}
 		}
 	}

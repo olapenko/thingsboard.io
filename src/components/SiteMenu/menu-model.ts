@@ -23,7 +23,7 @@ export const MENU_ENTRIES: MenuEntry[] = mainNavItems.map((item) => {
 export const MENU_SECTIONS: MenuSection[] = MENU_ENTRIES.filter((e): e is MenuSection => e.sub !== undefined);
 
 /** Products and Docs draw their marks a step larger: they are the products' logos. */
-export const iconSizeOf = (sub: SubMenu) => (sub.id === 'nav-products' || sub.id === 'nav-docs' ? 32 : 24);
+export const iconSizeOf = (sub: SubMenu) => (sub.id === 'nav-products' || sub.id === 'nav-docs' ? 40 : 24);
 
 /**
  * Products and Docs list the products, so their rows carry the products' badges (`product-badges`,
@@ -41,12 +41,19 @@ export const describes = (sub: SubMenu) => sub.id === 'nav-products' || sub.id =
 /** Whether the page being rendered is the item's page or under it. The homepage is no item's. */
 export const isHere = (pathname: string, href?: string) => !!href && href !== '/' && pathname.startsWith(href);
 
+const ownsPage = (pathname: string, sub: SubMenu) => (sub.owns ?? []).some((path) => isHere(pathname, path));
+
 /**
- * Whether the page being rendered is in a section: its item's own page, one of its links' pages or
- * under one, or a path it owns (`SubMenu.owns`). The row underlines that item, so a reader on a case
- * study sees Solutions marked.
+ * Whether the page being rendered is in a section. A section that owns the path (`SubMenu.owns`) wins,
+ * so one item is underlined at a time: the CLI's and the Gateway's docs are links of Products too, and
+ * are Docs'. Otherwise it is the item's own page, or one of its links' pages or under one, so a reader
+ * on Clients feedback sees Company marked.
  */
-export const inSection = (pathname: string, { item, sub }: MenuSection) =>
-	isHere(pathname, item.href) ||
-	sub.groups.some((g) => g.items.some((i) => i.href.startsWith('/') && isHere(pathname, i.href))) ||
-	(sub.owns ?? []).some((path) => isHere(pathname, path));
+export const inSection = (pathname: string, { item, sub }: MenuSection) => {
+	const owner = MENU_SECTIONS.find((section) => ownsPage(pathname, section.sub));
+	if (owner) return owner.sub.id === sub.id;
+	return (
+		isHere(pathname, item.href) ||
+		sub.groups.some((g) => g.items.some((i) => i.href.startsWith('/') && isHere(pathname, i.href)))
+	);
+};

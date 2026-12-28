@@ -390,11 +390,6 @@ for (const { file, data } of marks.values()) {
 		report(file, `patch writer: git apply refuses its deletion (${gone.stderr.toString().trim().split('\n')[0]})`);
 }
 
-if (problems.length > 0) {
-	console.error(`Logo Room records: ${problems.length} problem${problems.length > 1 ? 's' : ''}\n`);
-	problems.forEach((p) => console.error(`  ${p}`));
-	process.exit(1);
-}
 // ── Sets: the family as one configuration, the shipped one and the proposals ──
 const setNames = new Map<string, string>();
 const shipped = [...sets].filter(([, { data }]) => data.status === 'shipped');
@@ -417,6 +412,12 @@ for (const [id, { file, data }] of sets) {
 		else if (!/viewBox="[^"]+"/.test(readFileSync(art, 'utf8'))) report(art, 'needs a viewBox');
 		if (data.set[mark] === 'off') report(file, `${mark} is drawn in tiles and left out in set`);
 	}
+}
+
+if (problems.length > 0) {
+	console.error(`Logo Room records: ${problems.length} problem${problems.length > 1 ? 's' : ''}\n`);
+	problems.forEach((p) => console.error(`  ${p}`));
+	process.exit(1);
 }
 
 console.log(`Logo Room records: ${marks.size} marks, ${rounds.size} rounds, ${sets.size} sets, all consistent.`);

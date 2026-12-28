@@ -7,7 +7,7 @@ the live reference is `/internal/library/kit/` (every component, variant, size a
 | --- | --- |
 | `Button`, `ButtonGroup` | primary · secondary · tertiary; xs 32 · sm 40 · md 44 · lg 48 · xl 56 (44 to the touch); bold, or `weight="regular"` for a quiet control among its kind (the bar's Sign in); a row that stacks below its own width of 400 or 480 |
 | `Link` | standalone (label + chevron) or inline (always underlined); tones accent · ink · muted |
-| `Mark` | the squircle tile: 36 · 40 · 48 · 64 · 72 · 80 · 88; one of `icon`, `logo`, `product` (`@data/marks`) |
+| `Mark` | the squircle tile: 36 · 40 · 48 · 64 · 72 · 80 · 88; one of `icon`, `logo`, `product` (`@data/marks`); fills solid · white · wash · neutral, and the live product set's tint · glass · waves |
 | `Chip`, `ChipGroup` | link · toggle · tag; a group is a list named by its label |
 | `Tabs`, `TabPanel` | segmented · list · grid, one script (`@util/tabs`); `tabs:change` bubbles and can be cancelled; `setTab` for a caller that drives them |
 | `Segmented` | the pill as a toggle: it sets a value (`segmented:select`, `@util/segmented`), or paints one a script put on `<html>` before paint (`initialFromRoot`); Tabs' segmented look is this |

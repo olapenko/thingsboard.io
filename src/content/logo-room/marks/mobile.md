@@ -13,7 +13,6 @@ colours:
 treatments:
   white: shipped
   colour: exploring
-  tint: shipped
   glyph: exploring
 guideline:
   symbol:

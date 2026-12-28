@@ -1,0 +1,113 @@
+// ============================================
+// The product tiles' fills, in the live site's values: what `ui/Mark`, the menu's badges
+// (`SiteMenu`, `.sm__badge`) and the Logo Room's copy of them share, so a product's tile is one tile
+// wherever it is listed. Which product takes which is `data/product-badges.ts`.
+//
+// `$ground` is what the tint lies on. It is opaque, so a hovered row never shows through a tile.
+// `background-image`, never `background`: the AI mark animates the colour under it.
+// ============================================
+
+@use 'sass:list';
+
+// SOLID: the hue lit from the top-left, white at 22% gone by 55%, then 6% black at the far corner.
+@mixin tile-solid($hue) {
+	background-color: $hue;
+	background-image: linear-gradient(
+		155deg,
+		rgba(255, 255, 255, 0.22) 0%,
+		rgba(255, 255, 255, 0) 55%,
+		rgba(0, 0, 0, 0.06) 100%
+	);
+	color: #fff;
+}
+
+// TINT: the hue lit from above, 6% at the top to 20% at the foot.
+@mixin tile-tint($hue, $ground) {
+	background-color: $ground;
+	background-image: linear-gradient(
+		180deg,
+		color-mix(in srgb, $hue 6%, transparent) 0%,
+		color-mix(in srgb, $hue 20%, transparent) 100%
+	);
+}
+
+// On a dark ground denser, and turned over: 22% to 8%.
+@mixin tile-tint-dark($hue, $ground) {
+	background-color: $ground;
+	background-image: linear-gradient(
+		180deg,
+		color-mix(in srgb, $hue 22%, transparent) 0%,
+		color-mix(in srgb, $hue 8%, transparent) 100%
+	);
+	color: $hue;
+}
+
+// GLASS: an app icon's pale tile, its glyph in graphite.
+@mixin tile-glass {
+	background-color: #eff1fa;
+	background-image: linear-gradient(180deg, #f8f9fd 0%, #eff1fa 50%, #e3e7f5 100%);
+	color: #4a5068;
+}
+
+// On a dark ground a glass tile, the glyph white.
+@mixin tile-glass-dark($ground) {
+	background-color: $ground;
+	background-image: linear-gradient(180deg, rgba(214, 222, 255, 0.22) 0%, rgba(214, 222, 255, 0.07) 100%);
+	color: #fff;
+}
+
+// WAVES: the AI mark's colours as one long slanted gradient, each two tiles wide, so the tile shows one
+// soft colour passing into the next. The layer is two repeats wide: sliding it by half its width loops
+// without a seam. `--_wave` is its opacity.
+@mixin tile-waves($ground) {
+	--_wave: 0.16;
+
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	background-color: $ground;
+
+	&::before {
+		$wave: #5868ff, #8a5cf6, #cf4fb5, #e8703a, #cf4fb5, #8a5cf6, #5868ff, #2b8ee8, #14a3a3, #2b8ee8;
+
+		content: '';
+		position: absolute;
+		inset: -30% auto -30% -60%;
+		z-index: -1;
+		width: 4000%;
+		background-image: linear-gradient(90deg, $wave, $wave, list.nth($wave, 1));
+		opacity: var(--_wave);
+		transform: skewX(-28deg);
+	}
+}
+
+// On a dark ground denser, the glyph white.
+@mixin tile-waves-dark($ground) {
+	--_wave: 0.28;
+
+	background-color: $ground;
+	color: #fff;
+}
+
+// The slide. Only `transform` moves, so it costs no paint; at rest under reduced motion, and while the
+// tile is off screen where the caller marks it (`pauseOffscreen`). The sheet that includes it also
+// includes the keyframes, once, at its top level.
+@mixin tile-waves-run {
+	@media (prefers-reduced-motion: no-preference) {
+		&::before {
+			animation: tile-waves 12s linear infinite;
+		}
+
+		&[data-offscreen]::before {
+			animation-play-state: paused;
+		}
+	}
+}
+
+@mixin tile-waves-keyframes {
+	@keyframes tile-waves {
+		to {
+			transform: translateX(-50%) skewX(-28deg);
+		}
+	}
+}

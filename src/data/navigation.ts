@@ -107,6 +107,13 @@ export const productsSubmenu: SubMenu = {
 			perColumn: 3,
 			items: [
 				{
+					// The live site's address is `/docs/cli/`; its pages come with the next merge from `main`.
+					href: '/docs/pe/user-guide/cli/',
+					heading: 'ThingsBoard CLI',
+					description: 'Build IoT solutions with AI agents',
+					linkClass: 'cli-lnk',
+				},
+				{
 					href: '/products/thingsboard-edge/',
 					icon: '/src/assets/images/landings/nav/thingsboard-e-icon.svg',
 					heading: 'Edge',
@@ -414,6 +421,13 @@ export const docsSubmenu: SubMenu = {
 			name: 'Product ecosystem',
 			perColumn: 3,
 			items: [
+				{
+					// The live site's address is `/docs/cli/`; its pages come with the next merge from `main`.
+					href: '/docs/pe/user-guide/cli/',
+					heading: 'ThingsBoard CLI',
+					description: 'Build IoT solutions with AI agents',
+					linkClass: 'cli-lnk',
+				},
 				{
 					href: '/docs/edge/pe/',
 					icon: '/src/assets/images/landings/nav/thingsboard-e-icon.svg',

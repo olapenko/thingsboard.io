@@ -12,13 +12,13 @@ colours:
 treatments:
   white: designed
   colour: exploring
-  tint: shipped
+  tint: designed
   glyph: designed
 guideline:
   symbol:
     - A centre joined to the nodes around it
   light: White tile, the hub in amber
-  dark: 'White tile, pure white; in the footer, the Tint tile with the hub in the warmer amber #f59e0b'
+  dark: 'White tile, pure white; in a list of products, the Tint tile with the hub in the warmer amber #f59e0b'
   small: 'The glyph, in amber; on dark, #f59e0b'
   dont:
     - 'Put the hub in the list’s yellow #fbbf24 on dark: it reads as another colour'
@@ -36,8 +36,8 @@ candidates:
     note: 'Dark tile, the hub in warmer amber: rare cases only'
     material: dark
 actions:
+  - kind: decide
+    what: 'the hub’s colour: the live homepage card draws it in the orange #e8590c, this record has amber'
   - kind: build
-    what: 'the hub on the pages that still draw the store: the footer and the homepage card'
-  - kind: build
-    what: 'the footer’s IoT Hub tint in the warmer amber #f59e0b, once Round 1 is decided'
+    what: 'the hub in lab’s homepage card, which still draws the store. Lab’s footer links it by name since 28 December 2026, as the live site’s does'
 ---

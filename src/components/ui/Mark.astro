@@ -2,10 +2,15 @@
 /**
  * The squircle tile: one 32% corner, one sheen, one lift, a size ladder where every step has a job.
  *
- * It holds exactly one of three things, and each has its own placement rule, so no page nudges a
- * glyph: an `icon` (a tabler name) is sized by its box, 60% of the tile; the ThingsBoard `logo` and
- * a `product` logo are sized by their ARTWORK (the box measured in `marks.ts`), the logo at 60%,
- * a product inside 70% (80% wide when it is wider than 3:2), and centred on it.
+ * It holds exactly one of three things, each at 70% of the tile and centred, so no page nudges a glyph:
+ * an `icon` (a tabler name) by its box; the ThingsBoard `logo` and a `product` logo by their ARTWORK
+ * (the box measured in `marks.ts`). Two exceptions: artwork wider than 3:2 runs to 80%, and artwork that
+ * names a `share` in `marks.ts` takes that.
+ *
+ * Seven fills. Four take any accent: `solid`, `white`, `wash`, `neutral`. Three are the live product
+ * set's, as the menu and the footer list it: `tint` (the accent as a gradient lit from above; the
+ * products' hues are the `--tint-*` tokens), `glass` (Mobile's pale app-icon tile) and `waves` (the CLI's,
+ * the AI mark's colours drifting). Glass and waves carry their own colours, so an accent does nothing there.
  *
  * Decoration with a role, never a control: no hover or focus of its own. The card or button it
  * sits in owns those. Where the tile sits is the parent's job (above a heading, leading it,
@@ -19,7 +24,7 @@ type MarkSize = 36 | 40 | 48 | 64 | 72 | 80 | 88;
 
 interface Props {
 	size: MarkSize | { base: MarkSize; md?: MarkSize; lg?: MarkSize };
-	fill?: 'solid' | 'white' | 'wash' | 'neutral';
+	fill?: 'solid' | 'white' | 'wash' | 'neutral' | 'tint' | 'glass' | 'waves';
 	/** A scheme, or a colour (a product's or a section's hue). Default: the nearest `data-accent`. */
 	accent?: Accent;
 	icon?: string;
@@ -62,11 +67,14 @@ const rawSvgs = import.meta.glob<string>('/src/assets/images/**/*.svg', { query:
 const art = logo ? MARKS.thingsboard : product ? MARKS[product] : undefined;
 let markup = '';
 let wide = false;
+// Product artwork in `currentColor`: one colour, inked by the tile as an icon is.
+let mono = false;
 
 if (art) {
 	wide = 'wide' in art && art.wide === true;
 	markup = (await rawSvgs[art.src]?.()) ?? '';
 	if (!markup) throw new Error(`ui/Mark: no artwork at ${art.src}.`);
+	mono = Boolean(product) && markup.includes('currentColor');
 
 	if (product && tone === 'knockout') {
 		// Every product logo is drawn in two tones: the darker becomes white, the paler white at 50%,
@@ -98,12 +106,12 @@ if (art) {
 	}
 
 	const [x, y, w, h] = art.art;
+	const share = 'share' in art ? art.share : undefined;
 	markup = markup.replace(/<svg\b([^>]*)>/, (_m, attrs: string) => {
-		const kept = attrs
-			.replace(/\s*\b(width|height|viewBox|class|preserveAspectRatio)="[^"]*"/g, '')
-			.replace(/\s*\baria-hidden="[^"]*"/g, '');
+		// A whole attribute only: `\b` alone also cut `width="…"` out of `stroke-width="…"`.
+		const kept = attrs.replace(/\s+(width|height|viewBox|class|preserveAspectRatio|aria-hidden)="[^"]*"/g, '');
 		const kind = logo ? 'logo' : wide ? 'product-wide' : 'product';
-		return `<svg${kept} viewBox="${x} ${y} ${w} ${h}" class="ui-mark__glyph ui-mark__glyph--${kind}" aria-hidden="true" focusable="false">`;
+		return `<svg${kept} viewBox="${x} ${y} ${w} ${h}" class="ui-mark__glyph ui-mark__glyph--${kind}${mono ? ' ui-mark__glyph--mono' : ''}${share ? ' ui-mark__glyph--share' : ''}"${share ? ` style="--mark-share: ${share}"` : ''} aria-hidden="true" focusable="false">`;
 	});
 }
 ---
@@ -128,50 +136,38 @@ if (art) {
 	@use 'sass:map';
 	@use '../../styles/variables' as *;
 	@use '../../styles/surface' as *;
+	@use '../../styles/product-tile' as *;
 
-	// The ladder. Per size: the icon's box, the logo's artwork, a product's artwork (and a wide
-	// product's width). Each the value most marks already used; nothing between the steps.
+	// The ladder. Per size: the artwork's box, 70% of the tile on an even pixel so it centres on whole
+	// ones, and a wide product's width, 80%. One box for an icon, the logo and a product, so a row of
+	// tiles holds one weight (28 Dec 2026: the logo and icons were at 59%, the live menu draws 70%).
 	$mark-ladder: (
 		36: (
-			icon: 24px,
-			logo: 22px,
-			product: 26px,
+			art: 26px,
 			wide: 29px,
 		),
 		40: (
-			icon: 24px,
-			logo: 24px,
-			product: 28px,
+			art: 28px,
 			wide: 32px,
 		),
 		48: (
-			icon: 28px,
-			logo: 28px,
-			product: 34px,
+			art: 34px,
 			wide: 38px,
 		),
 		64: (
-			icon: 40px,
-			logo: 38px,
-			product: 44px,
+			art: 44px,
 			wide: 51px,
 		),
 		72: (
-			icon: 44px,
-			logo: 44px,
-			product: 50px,
+			art: 50px,
 			wide: 58px,
 		),
 		80: (
-			icon: 48px,
-			logo: 48px,
-			product: 56px,
+			art: 56px,
 			wide: 64px,
 		),
 		88: (
-			icon: 52px,
-			logo: 52px,
-			product: 62px,
+			art: 62px,
 			wide: 70px,
 		),
 	);
@@ -180,9 +176,7 @@ if (art) {
 		$v: map.get($mark-ladder, $s);
 
 		--mark-size: #{$s}px;
-		--mark-icon: #{map.get($v, icon)};
-		--mark-logo: #{map.get($v, logo)};
-		--mark-product: #{map.get($v, product)};
+		--mark-art: #{map.get($v, art)};
 		--mark-wide: #{map.get($v, wide)};
 	}
 
@@ -225,26 +219,19 @@ if (art) {
 	.ui-mark__glyph {
 		display: block;
 		flex: none;
-	}
-
-	.ui-mark__glyph--icon {
-		width: var(--mark-icon);
-		height: var(--mark-icon);
-	}
-
-	.ui-mark__glyph--logo {
-		width: var(--mark-logo);
-		height: var(--mark-logo);
-	}
-
-	.ui-mark__glyph--product {
-		width: var(--mark-product);
-		height: var(--mark-product);
+		width: var(--mark-art);
+		height: var(--mark-art);
 	}
 
 	.ui-mark__glyph--product-wide {
 		width: var(--mark-wide);
 		height: var(--mark-wide);
+	}
+
+	// Artwork with a share of its own (`share` in `marks.ts`).
+	.ui-mark__glyph--share {
+		width: calc(var(--mark-size) * var(--mark-share) / 100);
+		height: calc(var(--mark-size) * var(--mark-share) / 100);
 	}
 
 	// SOLID: the scheme's fill lit from the top-left, the page's one light: white at 22% falling to
@@ -254,14 +241,7 @@ if (art) {
 	// the AI mark animates the colour under it. A gradient is how a fill is lit, so it is not a fill
 	// of its own: every fill carries one.
 	.ui-mark--solid {
-		background-color: var(--_fill);
-		background-image: linear-gradient(
-			155deg,
-			rgba(255, 255, 255, 0.22) 0%,
-			rgba(255, 255, 255, 0) 55%,
-			rgba(0, 0, 0, 0.06) 100%
-		);
-		color: #fff;
+		@include tile-solid(var(--_fill));
 
 		.ui-mark__glyph--icon {
 			-webkit-mask-image: linear-gradient(155deg, #000 35%, rgba(0, 0, 0, 0.85) 100%);
@@ -269,8 +249,8 @@ if (art) {
 		}
 	}
 
-	// WHITE: white running to 5% of the accent at the far corner; an icon in the scheme's ink, the
-	// logo in its ink gradient, a product in its own colours.
+	// WHITE: white running to 5% of the accent at the far corner; an icon or a one-colour product in the
+	// scheme's ink, the logo in its ink gradient, a two-tone product in its own colours.
 	.ui-mark--white {
 		background-color: var(--color-bg-surface, #fff);
 		background-image: linear-gradient(
@@ -280,7 +260,8 @@ if (art) {
 		);
 		color: var(--color-text, #17181c);
 
-		.ui-mark__glyph--icon {
+		.ui-mark__glyph--icon,
+		.ui-mark__glyph--mono {
 			color: var(--_ink);
 		}
 	}
@@ -306,6 +287,43 @@ if (art) {
 			color: #fff;
 		}
 	}
+
+	// TINT, GLASS, WAVES: the live set's tiles. They are the menu's own (`_product-tile.scss`),
+	// which lays them on its panel; here each stands on near-black of its own on dark, so a tile reads
+	// as a tile on any dark ground.
+	//
+	// TINT: the accent as a gradient lit from above.
+	.ui-mark--tint {
+		@include tile-tint(var(--_fill), var(--color-bg-surface, #fff));
+
+		color: var(--_ink);
+
+		@include on-dark {
+			@include tile-tint-dark(var(--_light), #15161b);
+		}
+	}
+
+	// GLASS: an app icon's pale tile, its glyph in graphite; on dark a glass tile, the glyph white.
+	.ui-mark--glass {
+		@include tile-glass;
+
+		@include on-dark {
+			@include tile-glass-dark(#15161b);
+		}
+	}
+
+	// WAVES: the AI mark's colours drifting behind a glyph in the text's ink.
+	.ui-mark--waves {
+		color: var(--color-text, #17181c);
+		@include tile-waves(var(--color-bg-surface, #fff));
+		@include tile-waves-run;
+
+		@include on-dark {
+			@include tile-waves-dark(#15161b);
+		}
+	}
+
+	@include tile-waves-keyframes;
 
 	.ui-mark--circle {
 		border-radius: 50%;

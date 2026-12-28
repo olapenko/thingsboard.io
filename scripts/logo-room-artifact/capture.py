@@ -42,7 +42,9 @@ LOCAL = {path: file for path, file, _ in PAGES}
 EXT = {'image/svg+xml': 'svg', 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg', 'font/woff2': 'woff2'}
 
 git = lambda *args: subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
-REF = f"{git('rev-parse', '--abbrev-ref', 'HEAD')} · {git('describe', '--always', '--dirty')}"
+# The commit alone (`describe` would name the nearest tag), with -dirty for uncommitted work.
+DIRTY = '-dirty' if git('status', '--porcelain') else ''
+REF = f"{git('rev-parse', '--abbrev-ref', 'HEAD')} · {git('rev-parse', '--short', 'HEAD')}{DIRTY}"
 TODAY = date.today().strftime('%-d %b %Y')
 
 # A fresh folder each time: a page renamed or a stylesheet rehashed leaves nothing stale to publish.

@@ -17,16 +17,10 @@ import { CAREERS_URL } from '@models/careers';
  */
 
 export interface FooterProduct {
+	/** Also the name its tile goes by (`tileOf`, `data/product-badges.ts`). */
 	name: string;
 	line: string;
 	href: string;
-	/**
-	 * A nav-sprite icon (`NavIcon`), a `tabler:` name for the one product the menu does not list, or
-	 * `mark` for the ThingsBoard mark itself.
-	 */
-	icon: string;
-	/** The product's hue on the footer's dark ground: the dark menu's lighter brand shades. */
-	hue: string;
 	external?: boolean;
 }
 
@@ -48,20 +42,12 @@ export interface FooterColumn {
 	stacked?: boolean;
 }
 
-const NAV = '/src/assets/images/landings/nav';
-
-/**
- * The two ways to run it. Their badges are the Products section's (the mark knocked out of a filled
- * squircle), in that section's fills: the product indigo for Cloud, PE green for On-premises. White
- * on either clears 4.5:1, so the ground under them does not matter.
- */
+/** The two ways to run it. */
 export const FOOTER_PLATFORMS: FooterProduct[] = [
 	{
 		name: 'ThingsBoard Cloud',
 		line: 'Hosted and run by us',
 		href: '/products/paas/',
-		icon: `${NAV}/thingsboard-c-icon.svg`,
-		hue: '#3d50f5',
 	},
 	{
 		// Named as the menu names it: "ThingsBoard", beside "ThingsBoard Cloud". The map's line under it
@@ -69,67 +55,51 @@ export const FOOTER_PLATFORMS: FooterProduct[] = [
 		name: 'ThingsBoard',
 		line: 'Runs on your servers',
 		href: '/products/thingsboard-pe/',
-		icon: `${NAV}/thingsboard-p-icon.svg`,
-		hue: '#178649',
 	},
 ];
 
 /**
- * What goes around it, in the homepage's ecosystem order less its layout: the two that extend the
- * platform's reach first (Edge, Gateway), then the broker, analytics, the app and the marketplace.
- * Hues are the dark menu's (`[data-theme='dark'] --brand-*` in `_theme.scss`), because the light
- * ones fall under 3:1 on this ground; IoT Hub, which the menu does not carry, takes the amber its
- * card wears, lifted the same way.
+ * What goes around it: the CLI first, as the menu has it, then the homepage's ecosystem order less its
+ * layout: the two that extend the platform's reach (Edge, Gateway), the broker, analytics and the app.
+ * Six, two full rows of the map's three tracks.
  */
 export const FOOTER_ECOSYSTEM: FooterProduct[] = [
+	{
+		name: 'ThingsBoard CLI',
+		line: 'For AI coding agents',
+		href: '/docs/pe/user-guide/cli/',
+	},
 	{
 		name: 'Edge',
 		line: 'Edge computing',
 		href: '/products/thingsboard-edge/',
-		icon: `${NAV}/thingsboard-e-icon.svg`,
-		hue: '#2dd4bf',
 	},
 	{
 		name: 'IoT Gateway',
 		line: 'Protocol bridge',
 		href: '/docs/iot-gateway/',
-		icon: `${NAV}/gateway-icon.svg`,
-		hue: '#a78bfa',
 	},
 	{
 		name: 'TBMQ',
 		line: 'Dedicated MQTT broker',
 		href: TBMQ_SITE_URL,
-		icon: `${NAV}/tbmq-icon.svg`,
-		hue: '#4ade80',
 		external: true,
 	},
 	{
 		name: 'Trendz Analytics',
 		line: 'Analytics & AI',
 		href: '/products/trendz/',
-		icon: `${NAV}/trendz-icon.svg`,
-		hue: '#60a5fa',
 	},
 	{
-		// Named as the menu and its own page name it ("IoT Mobile Application builder"); its mark is the
-		// ThingsBoard logo in the app's own green, as the menu draws it too.
+		// Named as the menu and its own page name it ("IoT Mobile Application builder").
 		name: 'Mobile Application',
 		line: 'iOS & Android',
 		href: '/products/mobile/',
-		// The ThingsBoard mark, not the menu's phone: the app's icon IS the mark, and the ecosystem
-		// card shows it that way.
-		icon: 'mark',
-		hue: '#4ade80',
-	},
-	{
-		name: 'IoT Hub',
-		line: 'Free marketplace',
-		href: '/iot-hub/',
-		icon: 'tabler:building-store',
-		hue: '#fbbf24',
 	},
 ];
+
+/** The marketplace: a link in the row under the products, not a tile among them, as on the live site. */
+export const FOOTER_IOT_HUB: FooterLink = { label: 'IoT Hub', href: '/iot-hub/' };
 
 /**
  * `focus` layout: the two pages that sit in the panel's one "Platform" group beside the two
@@ -143,10 +113,11 @@ export const FOOTER_HIGHLIGHTS: (FooterLink & { icon: string })[] = [
 	{ label: 'Installation options', href: '/installations/', icon: 'tabler:download' },
 ];
 
-/** Under the map, across both groups, on the left: what it costs and where it installs. */
+/** Under the map, across both groups, on the left: what it costs, where it installs, what to add to it. */
 export const FOOTER_PLATFORM_LINKS: FooterLink[] = [
 	{ label: 'Pricing', href: '/pricing/' },
 	{ label: 'Installation options', href: '/installations/' },
+	FOOTER_IOT_HUB,
 ];
 
 /**
@@ -172,7 +143,7 @@ export const FOOTER_LICENSE_PORTAL = {
  *
  * An arrowed link closes a list only where an index stands behind it — All use cases, Documentation
  * — or where it is the footer's one action, Contact us. Services has three pages and no index. Docs
- * carries a developer's first stops; release notes are one click inside, GitHub is on the Follow
+ * carries a developer's first stops, less the CLI, a product in the map above; release notes are one click inside, GitHub is on the Follow
  * line alone. The partner programmes are left out: their hub is a technical page, and the menu
  * carries the three.
  *
@@ -218,7 +189,6 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
 			{ label: 'Getting started', href: '/docs/pe/getting-started/' },
 			{ label: 'Connect devices', href: '/docs/pe/connect-iot-devices/' },
 			{ label: 'REST API', href: '/docs/pe/reference/rest-api/' },
-			{ label: 'ThingsBoard CLI', href: '/docs/pe/user-guide/cli/' },
 		],
 		more: [{ label: 'Documentation', href: '/docs/pe/' }],
 	},

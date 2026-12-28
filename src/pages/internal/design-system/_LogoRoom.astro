@@ -32,8 +32,7 @@ import { contrast, resolveHue, sameHue } from '@root/pages/internal/design-syste
 import { MARKS, type MarkName } from '@data/marks';
 import { homeProducts } from '@data/homeProducts';
 import { homeEcosystem } from '@data/homeEcosystem';
-import { FOOTER_ECOSYSTEM, FOOTER_PLATFORMS } from '@data/footer-map';
-import { glyphOf } from '@data/product-badges';
+import { PRODUCT_TILES, tileOf, type ProductTile } from '@data/product-badges';
 import { AI_COLUMNS, AI_COPY, aiBadgeCycleFor } from '@data/ai-visual';
 import { shippingComposition } from '@data/home-compositions';
 import { CHAT_HUES, CHAT_HUE_LEG_S, CHAT_LAUNCHER, LAUNCHER_BOX } from '@data/chat-widget';
@@ -161,7 +160,7 @@ function inkedSvg(raw: string, art: readonly number[], ink: string) {
 		.replace(
 			/<svg\b([^>]*)>/,
 			(_m, attrs: string) =>
-				`<svg${attrs.replace(/\s*\b(width|height|viewBox)="[^"]*"/g, '')} viewBox="${art.join(' ')}">`
+				`<svg${attrs.replace(/\s+(width|height|viewBox)="[^"]*"/g, '')} viewBox="${art.join(' ')}">`
 		);
 }
 const maskOf = (raw: string, art: readonly number[]) =>
@@ -316,18 +315,18 @@ const materialOf = (m: LogoMaterial) => (m === 'dark' ? 'black' : m);
 
 const cloud = homeProduct('Cloud');
 const onprem = homeProduct('On-premises');
-/**
- * A product's Tint tile, as the lists draw it (product-badges.ts): the mark on a tint of the footer's
- * hue for it, at the map's 88. Wherever the footer or the menu lists the product.
- */
-const tintOf = (name: string): Cell | undefined => {
-	const f = FOOTER_ECOSYSTEM.find((p) => rowOf(p.name) === rowOf(name));
-	return f ? tile(f.name, { size: 88, fill: 'wash', accent: f.hue, ...glyphOf(f) }) : undefined;
+/** A product's Tint tile, as the menu and the footer draw it (product-badges.ts), at the map's 88. */
+const listTile = (name: string): Cell | undefined => {
+	const found = (Object.entries(PRODUCT_TILES) as [string, ProductTile][]).find(
+		([n, t]) => t.fill === 'tint' && rowOf(n) === rowOf(name)
+	);
+	return found && tile(found[0], { size: 88, ...found[1] });
 };
-const footerHue = (name: string) =>
-	[...FOOTER_PLATFORMS, ...FOOTER_ECOSYSTEM].find(
-		(p) => rowOf(p.name) === rowOf(name) && p.name !== 'ThingsBoard Cloud'
-	)?.hue;
+/** The colour the menu and the footer give a product: its Tint tile's hue. */
+const listHue = (name: string) => {
+	const c = listTile(name);
+	return c?.kind === 'mark' ? c.mark.accent : undefined;
+};
 const ECOSYSTEM: { name: string; mark: MarkName }[] = [
 	{ name: 'Edge', mark: 'edge' },
 	{ name: 'IoT Gateway', mark: 'gateway' },
@@ -371,7 +370,7 @@ const DRAWINGS: Record<string, Drawing> = {
 		glyph: logoGlyph,
 		hue: cloud.fill,
 		kind: cloud.label,
-		list: FOOTER_PLATFORMS.find((p) => rowOf(p.name) === 'cloud')?.hue,
+		list: tileOf('ThingsBoard Cloud').accent,
 		row: 'cloud',
 		uses: [
 			{ surface: 'Hero', size: '88', as: 'filled' },
@@ -384,7 +383,7 @@ const DRAWINGS: Record<string, Drawing> = {
 		glyph: logoGlyph,
 		hue: onprem.fill,
 		kind: onprem.label,
-		list: FOOTER_PLATFORMS.find((p) => rowOf(p.name) === 'platform')?.hue,
+		list: tileOf('ThingsBoard').accent,
 		row: 'platform',
 		uses: [
 			{ surface: 'Hero', size: '88', as: 'filled' },
@@ -401,11 +400,9 @@ const DRAWINGS: Record<string, Drawing> = {
 	mobile: {
 		white: mobile.cell,
 		filled: filledOf(mobile.cell, mobile.accent),
-		tint: tintOf('Mobile Application'),
 		glyph: logoGlyph,
 		hue: mobile.accent,
 		kind: mobile.label,
-		list: footerHue('Mobile Application'),
 		row: 'mobile',
 	},
 	...Object.fromEntries(
@@ -416,11 +413,11 @@ const DRAWINGS: Record<string, Drawing> = {
 				{
 					white: card.cell,
 					filled: filledOf(card.cell, card.accent),
-					tint: tintOf(name),
+					tint: listTile(name),
 					glyph: artGlyph(mark),
 					hue: card.accent,
 					kind: card.label,
-					list: footerHue(name),
+					list: listHue(name),
 					row: rowOf(name),
 				},
 			];
@@ -430,11 +427,11 @@ const DRAWINGS: Record<string, Drawing> = {
 		white: draft(HUB_SVG, HUB_ART, 'white', hub.accent, 'icon'),
 		replaces: { white: hub.cell },
 		filled: draft(HUB_SVG, HUB_ART, 'solid', hub.accent, 'icon'),
-		tint: tintOf('IoT Hub'),
+		tint: listTile('IoT Hub'),
 		glyph: glyphCell(maskOf(HUB_SVG, HUB_ART)),
 		hue: hub.accent,
 		kind: hub.label,
-		list: footerHue('IoT Hub'),
+		list: listHue('IoT Hub'),
 		row: 'iot-hub',
 	},
 	'ai-core': {
@@ -455,6 +452,7 @@ const DRAWINGS: Record<string, Drawing> = {
 		filled: tile('CLI', { size: 88, icon: 'tabler:terminal-2', accent: AI_COLUMNS.cli.accent, lift: true }),
 		glyph: glyphCell(undefined, 'tabler:terminal-2'),
 		hue: 'var(--color-product-cli)',
+		row: 'cli',
 		uses: [
 			{ surface: 'AI window', size: '72', as: 'filled' },
 			{ surface: 'AI switch', size: '20', as: 'glyph' },
@@ -615,7 +613,7 @@ const lookOf = (c: Cell) => {
 	}
 	return undefined;
 };
-const sizeOf = (c: Cell) => (c.kind === 'mark' ? `${c.mark.size}` : c.kind === 'menu' ? '32' : '');
+const sizeOf = (c: Cell) => (c.kind === 'mark' ? `${c.mark.size}` : c.kind === 'menu' ? '40' : '');
 
 /** Every use of a product, placed under the version it draws, or marked red where it draws none. */
 function placed(p: Product) {
@@ -676,18 +674,13 @@ const BANDS = [
 const bandOf = (size: string) => BANDS.find((b) => b.sizes.includes(size))?.id ?? 'display';
 
 // ── The sets ──
-const faceOf = (r: (typeof ROWS)[number], set: 'shipped' | 'designed') => {
+const faceOf = (r: (typeof ROWS)[number]) => {
 	const v = r[r.face];
 	if (!v) return undefined;
-	if (set === 'shipped') return v.status === 'shipped' ? v.cell : v.replaces;
 	return v.status === 'shipped' || v.status === 'designed' ? v.cell : v.replaces;
 };
 
 // ── Shots ──
-const FOOTER_LIST = (matrix.find((s) => s.id === 'footer')?.cells ?? []).map((c) => {
-	const line = [...FOOTER_PLATFORMS, ...FOOTER_ECOSYSTEM].find((p) => p.name === c.name)?.line;
-	return { cell: c, name: c.name, line };
-});
 /** The ecosystem's spotlight: one product at a time, as its homepage card draws it, on its own accent. */
 const SPOT = homeEcosystem.map((e) => ({
 	name: e.name,
@@ -698,7 +691,7 @@ const SPOT = homeEcosystem.map((e) => ({
 /** A product's face once the designed changes land, at a size. */
 const faceTile = (id: string, size: MarkSize) => {
 	const r = ROWS.find((x) => x.id === id);
-	const c = r && faceOf(r, 'designed');
+	const c = r && faceOf(r);
 	return c ? [atSize(c, size)] : [];
 };
 /** The stack: four distinct marks, bottom first — the platform under what runs on it. */
@@ -731,11 +724,6 @@ const CHAIN = {
 		cell: chainTile(id, 48),
 	})),
 };
-/** The footer's two groups, as FooterMap lays them out: the platforms, then the ecosystem in two columns. */
-const FOOTER_GROUPS = [
-	{ name: 'IoT platforms', items: FOOTER_LIST.filter((f) => FOOTER_PLATFORMS.some((p) => p.name === f.name)) },
-	{ name: 'Product ecosystem', items: FOOTER_LIST.filter((f) => FOOTER_ECOSYSTEM.some((p) => p.name === f.name)) },
-];
 /** The AI card's glow runs the core's cycle: the same hues and clock, so the two move together. */
 const GLOW_VARS = [
 	...AI_CYCLE.hues.map((h, i) => `--pr-hue-${i}: ${h}`),
@@ -828,7 +816,7 @@ const EXPERIMENTS: Experiment[] = [
 	{
 		id: 'lists',
 		title: 'Lists in colour',
-		action: 'Compare with the wash badges in the footer',
+		action: 'Compare with the tint tiles in the footer',
 		href: `${roomPage('overview').href}#shots`,
 		comment: 'The exploring Colour tiles at 40, in place of today’s Tint tiles.',
 	},
@@ -931,7 +919,7 @@ const LEGACY: LegacySet[] = [
 		sources: ['nav'],
 		only: /-icon\.svg$/,
 		action: 'Keep until the data moves',
-		comment: 'The footer and menu data still name them; markBySrc maps them to Mark.',
+		comment: 'The menu data still names them; markBySrc maps them to Mark.',
 	},
 	{
 		title: 'Docs product selector',
@@ -1030,6 +1018,8 @@ interface SetTile {
 	change?: string;
 	/** Where it stands: the set's own status (a proposal is `exploring`) unless the tile says otherwise. */
 	status: Status;
+	/** Its line of description in the lists. */
+	line?: string;
 	cell: Cell;
 }
 const SET_TILES: Record<string, Record<string, SetTile>> = {};
@@ -1047,7 +1037,8 @@ for (const { id, data } of SET_RECORDS) {
 			.split(/[\s,]+/)
 			.map(Number);
 		if (!box || box.length !== 4 || box.some((n) => Number.isNaN(n))) disagree(path, 'needs a viewBox');
-		const hue = t.hue ?? resolveHue(row.hue) ?? '#17181c';
+		const hue = resolveHue(t.hue ?? row.hue) ?? '#17181c';
+		if (hue.startsWith('var(')) disagree(at, `tiles: ${mark} names ${hue}, which _theme.scss does not define`);
 		const ink = t.ink ?? SET_INK[t.tile] ?? hue;
 		// Its kind, for the set's fill: the logomark and a one-colour glyph size as an icon, artwork wider
 		// than 3:2 as a wide product, the rest as a product.
@@ -1057,6 +1048,7 @@ for (const { id, data } of SET_RECORDS) {
 		SET_TILES[id][mark] = {
 			name: t.name,
 			change: t.change,
+			line: t.line,
 			status: t.status ?? (data.status === 'proposed' ? 'exploring' : data.status),
 			cell: base.kind === 'draft' && t.scale ? { ...base, scale: t.scale } : base,
 		};
@@ -1085,9 +1077,9 @@ function playOf(r: (typeof ROWS)[number]): PlayVariant[] {
 	else add('colour', []);
 	// Tint: the lists' tile where the product is listed; tried here for the rest (the platform's on the ink).
 	if (r.tint) add('tint', [r.tint.cell], r.tint);
-	else if (icon) add('tint', [tile('', { size: 88, icon, fill: 'wash', accent: hue })]);
+	else if (icon) add('tint', [tile('', { size: 88, icon, fill: 'tint', accent: hue })]);
 	else if (r.id === 'community') add('tint', []);
-	else add('tint', [tile('', { size: 88, logo: 'thingsboard', fill: r.hue ? 'wash' : 'neutral', accent: hue })]);
+	else add('tint', [tile('', { size: 88, logo: 'thingsboard', fill: r.hue ? 'tint' : 'neutral', accent: hue })]);
 	// Black: the artwork in its dark-ground colour on near-black; a product's own art keeps its colours.
 	const black = art
 		? draft(
@@ -1132,7 +1124,7 @@ const PLAY = GROUPS.map((g) => ({ name: g.name, items: g.rows.map((r) => ({ r, v
 
 /** Presets: starting points, each a material per product. */
 const START: Record<string, Material> = Object.fromEntries(
-	ROWS.map((r) => [r.id, !faceOf(r, 'designed') ? 'off' : r.face === 'white' ? 'white' : 'colour'])
+	ROWS.map((r) => [r.id, !faceOf(r) ? 'off' : r.face === 'white' ? 'white' : 'colour'])
 );
 // ── Rounds ──
 /**
@@ -1168,7 +1160,7 @@ interface Round {
 	scope?: LogoRound['scope'];
 	m: Record<string, Material>;
 }
-/** The rounds, from their records: each a set, as departures from the shipped one. */
+/** The rounds, from their records: each a set, as departures from the marks' signature tiles. */
 const ROUNDS: Round[] = ROUND_RECORDS.map(({ id, data }) => {
 	const at = `rounds/${id}.md`;
 	for (const mk of [
@@ -1258,7 +1250,7 @@ const ladderOf = (g: NonNullable<Round['scope']>[number]): LadderRow[] => {
  * THE SETS: the whole family as one configuration each — its members, their names and order, the tiles
  * it draws itself, its fill. The shipped set is one; a proposal is another, based on it. The Studio
  * lists them, the canvas draws the open one, the Overview switches between the shipped set and the
- * proposal. A round is not a set: it reviews candidates for a mark or two.
+ * proposal, or the set it replaced. A round is not a set: it reviews candidates for a mark or two.
  */
 const FILL_KINDS = ['logo', 'icon', 'product', 'wide'] as const;
 type FillKind = (typeof FILL_KINDS)[number];
@@ -1271,6 +1263,8 @@ interface RoomSet {
 	id: string;
 	name: string;
 	status: LogoSet['status'];
+	basedOn?: string;
+	shipped?: Date;
 	title: string;
 	note: string;
 	brief?: LogoSet['brief'];
@@ -1288,6 +1282,8 @@ const SETS: RoomSet[] = SET_RECORDS.map(({ id, data }) => {
 		id,
 		name: data.name,
 		status: data.status,
+		basedOn: data.basedOn,
+		shipped: data.shipped,
 		title: data.title,
 		note: data.summary,
 		brief: data.brief.length > 0 ? data.brief : undefined,
@@ -1302,8 +1298,9 @@ const SETS: RoomSet[] = SET_RECORDS.map(({ id, data }) => {
 		tiles: SET_TILES[id] ?? {},
 	};
 });
-if (!SETS.some((x) => x.id === 'shipped' && x.status === 'shipped'))
-	disagree('sets/shipped.md', 'the shipped set is missing: the Studio opens on it');
+/** The set the live pages draw: the Studio and the Overview open on it. */
+const SHIPPED_SET =
+	SETS.find((x) => x.status === 'shipped') ?? disagree('sets/', 'no set is the shipped one: the Studio opens on it');
 /** A set's fill by kind: its rule for the kind, else its base; a kind with neither stays on the ladder. */
 const fillKindsOf = (set?: RoomSet) =>
 	FILL_KINDS.flatMap((k) => {
@@ -1354,8 +1351,30 @@ const OWN_TILE_CSS = [
 ].join('');
 /** The proposal the Overview shows beside the shipped set: the latest opened. */
 const PROPOSED_SET = [...SETS].reverse().find((x) => x.status === 'proposed');
+/** The set the shipped one replaced: the Overview's second view while nothing is proposed. */
+const BEFORE_SET = SETS.find((x) => x.id === SHIPPED_SET.basedOn);
 
-type PresetKind = 'shipped' | 'proposed' | 'round' | 'exploration';
+/** The footer's two groups, as the shipped set lists them: its order, names, tiles at 40 and lines. */
+const LISTED = (SHIPPED_SET.order ?? []).flatMap((id) => {
+	const t = SHIPPED_SET.tiles[id];
+	return t?.line
+		? [
+				{
+					id,
+					name: t.name ?? ROWS.find((r) => r.id === id)?.label ?? id,
+					line: t.line,
+					cell: atSize(t.cell, 40, false),
+				},
+			]
+		: [];
+});
+const isPlatform = (id: string) => ROWS.find((r) => r.id === id)?.group === 'Platform';
+const FOOTER_GROUPS = [
+	{ name: 'IoT platform', items: LISTED.filter((x) => isPlatform(x.id)) },
+	{ name: 'Product ecosystem', items: LISTED.filter((x) => !isPlatform(x.id)) },
+];
+
+type PresetKind = 'shipped' | 'proposed' | 'legacy' | 'round' | 'exploration';
 /**
  * Where the bench starts from: the set as it ships, a round (a proposal under review), or an
  * exploration (a whole-set stress test, never a candidate).
@@ -1376,11 +1395,11 @@ const PRESETS: {
 	/** The set's own fill, where it has one: the bar's Fill opens on it. Without one, the shipped ladder. */
 	fill?: SetFillSpec;
 }[] = [
-	// The sets, from their records: the shipped one, then the proposals.
+	// The sets, from their records: the shipped one, then the proposals and the sets that shipped before.
 	...SETS.map((x) => ({
 		id: x.id,
 		label: x.name,
-		kind: x.status === 'shipped' ? ('shipped' as const) : ('proposed' as const),
+		kind: x.status,
 		line: x.title,
 		note: x.note,
 		m: x.m,
@@ -1433,6 +1452,7 @@ const PRESETS: {
 const PRESET_KIND: Record<PresetKind, string> = {
 	shipped: '',
 	proposed: 'Proposed',
+	legacy: 'Before',
 	round: 'Rounds',
 	exploration: 'Explore',
 };
@@ -1442,12 +1462,10 @@ const PRESET_KIND: Record<PresetKind, string> = {
  * waiting to be built; an exploration is a hollow ring, never a candidate.
  */
 const setDotOf = (s: (typeof PRESETS)[number]): Status | 'none' =>
-	s.kind === 'shipped'
-		? 'shipped'
+	s.kind === 'shipped' || s.kind === 'legacy'
+		? s.kind
 		: s.kind === 'proposed'
-			? SETS.find((x) => x.id === s.id)?.status === 'legacy'
-				? 'legacy'
-				: 'exploring'
+			? 'exploring'
 			: s.kind === 'round'
 				? ROUNDS.find((r) => r.id === s.id)?.state === 'decided'
 					? 'designed'
@@ -1457,18 +1475,20 @@ const setDotOf = (s: (typeof PRESETS)[number]): Status | 'none' =>
  * The Sets list in the Studio's sidebar: the starting points in their groups, each with its dot, its
  * name and its line.
  */
-const SET_MENU = (['shipped', 'proposed', 'round', 'exploration'] as const).map((k) => ({
-	kind: k,
-	label: PRESET_KIND[k],
-	items: PRESETS.filter((s) => s.kind === k).map((s) => ({ ...s, dot: setDotOf(s) })),
-}));
+const SET_MENU = (['shipped', 'proposed', 'legacy', 'round', 'exploration'] as const)
+	.map((k) => ({
+		kind: k,
+		label: PRESET_KIND[k],
+		items: PRESETS.filter((s) => s.kind === k).map((s) => ({ ...s, dot: setDotOf(s) })),
+	}))
+	.filter((g) => g.items.length > 0);
 /**
  * FILL: how much of its tile the artwork takes. It is the open set's, and the bar's Fill is its control:
  * it opens on the set's own value and tries another on that set alone.
  *
- * Two kinds of set. One with no fill of its own (the shipped set, the explorations, a round) is on the
- * tile component's ladder — a product's artwork at 70% of the tile, the logo and an icon at 59%, wide
- * art at 80% — and a step multiplies them all alike, named by the product's share. One with a base (a
+ * Two kinds of set. One with no fill of its own (the explorations, a round) is on the tile component's
+ * ladder — artwork at 70% of the tile, wide art at 80% — and a step multiplies them all alike, a tile that states its own scale included, named by
+ * the product's share. One with a base (a
  * proposed set) puts every kind at the step; its rules by kind, and a tile that states its own scale,
  * stay as the set wrote them. From 62 to 80 and no further: below 62% artwork reads as lost in its
  * tile, and past 81% (the square whose corners just meet the 32% corner curve) its box crosses the
@@ -1620,7 +1640,7 @@ const EDGE_ORIGINAL = uri(
 	EDGE_SVG.replace(
 		/<svg\b([^>]*)>/,
 		(_m, attrs: string) =>
-			`<svg${attrs.replace(/\s*\b(width|height|viewBox)="[^"]*"/g, '')} viewBox="${EDGE_ART.join(' ')}">`
+			`<svg${attrs.replace(/\s+(width|height|viewBox)="[^"]*"/g, '')} viewBox="${EDGE_ART.join(' ')}">`
 	)
 );
 const EDGE_MASK = maskOf(EDGE_SVG, EDGE_ART);
@@ -1692,13 +1712,18 @@ const FILLS: FillRecipe[] = [
 		status: 'shipped',
 		where: 'The footer and the menu’s lists',
 		layers: [
-			{ label: 'Base', note: 'the accent 12% into white', bg: `color-mix(in srgb, ${FILL_HUE} 12%, #fff)` },
-			{ label: 'Light', note: 'none: the one flat fill' },
+			{ label: 'Base', note: 'white, opaque', bg: '#fff' },
+			{
+				label: 'Light',
+				note: 'the accent from above: 6% at the top, 20% at the foot',
+				bg: `linear-gradient(180deg, color-mix(in srgb, ${FILL_HUE} 6%, transparent), color-mix(in srgb, ${FILL_HUE} 20%, transparent))`,
+				clear: true,
+			},
 			{ label: 'Mark', note: 'its own colours', mark: { img: EDGE_ORIGINAL } },
 			{ label: 'Lift', note: 'none: it sits in a list' },
 		],
-		result: tile('', { size: 72, product: 'edge', fill: 'wash', accent: FILL_HUE }),
-		dark: 'The accent’s light tone at 14% over the ground, the mark in that tone.',
+		result: tile('', { size: 72, product: 'edge', fill: 'tint', accent: FILL_HUE }),
+		dark: 'The accent at 22% at the top to 8% at the foot, on near-black; the mark keeps its own colours.',
 	},
 	{
 		label: 'Dark tile',
@@ -1800,16 +1825,16 @@ const BACKDROPS: Backdrop[] = [
 		bg: '#000',
 		dark: true,
 		at: 'middle',
-		cell: (FOOTER_LIST.find((f) => f.name === 'Edge') ?? FOOTER_LIST[0]).cell,
+		cell: (LISTED.find((x) => x.id === 'edge') ?? LISTED[0]).cell,
 	},
 ];
 
 // ── Tints ──
 /**
- * The Tint, four ways, as the pages run it. Opaque in lists on a light ground (Mark's wash, the light
- * menu); translucent where the ground matters, so it inherits whatever is under it (Mark and the menu
- * on dark, Segmented's track); dynamic where its colour follows a cycle (AiWide's `wash="cycle"`); and
- * a gradient, shipped as a band (AiWide's, the ecosystem card's glow) and still a draft on a tile.
+ * The Tint, four ways, as the pages run it. Opaque on a light ground (Mark's wash);
+ * translucent where the ground matters, so it inherits whatever is under it (Mark's wash on dark,
+ * Segmented's track); dynamic where its colour follows a cycle (AiWide's `wash="cycle"`); and
+ * a gradient, shipped as a band (AiWide's, the ecosystem card's glow) and on the products' tiles in lists.
  */
 interface TintWay {
 	id: 'opaque' | 'inherit' | 'dynamic' | 'gradient';
@@ -1826,7 +1851,7 @@ const TINTS: TintWay[] = [
 		status: 'shipped',
 		recipe: 'The accent 12% into the surface',
 		note: 'Its own square: right in a list on white, a patch on any other ground.',
-		source: 'ui/Mark wash · SiteMenu, light',
+		source: 'ui/Mark wash',
 	},
 	{
 		id: 'inherit',
@@ -1834,7 +1859,7 @@ const TINTS: TintWay[] = [
 		status: 'shipped',
 		recipe: 'The accent 14% over transparent',
 		note: 'Takes the ground under it, so it sits on night, a band or a glow without a seam.',
-		source: 'ui/Mark wash on dark · SiteMenu on dark · Segmented track',
+		source: 'ui/Mark wash on dark · Segmented track',
 	},
 	{
 		id: 'dynamic',
@@ -1847,10 +1872,10 @@ const TINTS: TintWay[] = [
 	{
 		id: 'gradient',
 		label: 'Gradient',
-		status: 'exploring',
+		status: 'shipped',
 		recipe: '155° · the accent 20% → 6%, over transparent',
-		note: 'Shipped as a band (180°, 0 → 20%) and as the card glow; on a tile, a draft.',
-		source: 'AiWide band · EcosystemCard glow',
+		note: 'Shipped as a band (180°, 0 → 20%), as the card glow, and on the menu’s and footer’s tiles (6 → 20%).',
+		source: 'ui/Mark tint · SiteMenu · AiWide band · EcosystemCard glow',
 	},
 ];
 const TINT_GROUNDS = [
@@ -2052,7 +2077,7 @@ interface Candidate {
 	m?: Material;
 }
 const rowById = (id: string) => ROWS.find((r) => r.id === id);
-const mobileGreen = resolveHue(rowById('mobile')?.list) ?? '#4ade80';
+const mobileGreen = '#4ade80';
 /**
  * The drawings of the candidates under review, by mark and candidate id. `current` is the mark's
  * shipped version and needs none; a candidate the record marks `toDraw` has none yet.
@@ -2133,83 +2158,65 @@ const candidatesOf = (r: (typeof ROWS)[number]): Candidate[] => {
 
 // ── The hero ──
 /**
- * The two sets the hero switches between: the shipped one, and the proposed one. The proposal shows
- * every mark it holds as it draws it — its own tile where it has one, the shipped tile otherwise, all at
- * its fill, under its names, in its order — and dims a mark it leaves out. With no set proposed, the
- * second view is Round 1 over the shipped set, as before: its picks, its marks under review, and any
- * change already decided.
+ * The two sets the hero switches between: the shipped one, and beside it the proposed one, or, with
+ * nothing proposed, the set the shipped one replaced (Before). Each view shows every mark its set holds
+ * as the set draws it, at its fill, under its names (Before, under the shipped ones); both in the shipped set's order, so only the tile
+ * changes; the second dims a mark it leaves out.
  */
-type HeroChange = 'pick' | 'review' | 'designed' | 'own' | 'legacy';
-const ROUND_ONE = ROUNDS[0];
+const NEXT_SET = PROPOSED_SET ?? BEFORE_SET;
+type HeroChange = 'designed' | 'own' | 'legacy';
+type HeroTile = ReturnType<typeof setTilesOf>[number];
 interface HeroItem {
 	r: (typeof ROWS)[number];
-	current?: Cell;
-	next?: Cell;
-	/** Shown in the second view: in the proposed set, or changed by Round 1. */
-	changed: boolean;
+	current?: HeroTile;
+	next?: HeroTile;
+	/** Its dot in the proposed set. Before has none: nothing in it is waiting. */
 	change?: HeroChange;
-	/** Its name in the proposed set, where the set gives it another. */
-	name?: string;
-	/** Its place in the proposed set's order, within its group. */
-	order: number;
+	/** Its place in both views, within its group: the shipped set's, so a switch never moves a mark. */
+	at: number;
 }
+const HERO_TILES = setTilesOf(SHIPPED_SET);
+const HERO_NEXT_TILES = NEXT_SET ? setTilesOf(NEXT_SET) : [];
 const HERO = GROUPS.map((g) => ({
 	name: g.name,
 	items: g.rows.flatMap((r): HeroItem[] => {
-		const current = faceOf(r, 'shipped');
-		const designed = faceOf(r, 'designed');
-		if (PROPOSED_SET) {
-			const own = PROPOSED_SET.tiles[r.id];
-			const inSet = PROPOSED_SET.m[r.id] !== 'off';
-			const next = own?.cell ?? designed ?? current;
-			if (!current && !next) return [];
-			const change: HeroChange | undefined = own
-				? own.status === 'legacy'
-					? 'legacy'
-					: 'own'
-				: designed && designed !== current
-					? 'designed'
-					: undefined;
-			const at = PROPOSED_SET.order?.indexOf(r.id) ?? -1;
-			return [
-				{
-					r,
-					current,
-					next,
-					changed: inSet && !!next,
-					change: inSet ? change : undefined,
-					name: own?.name,
-					order: at < 0 ? (PROPOSED_SET.order?.length ?? 0) : at,
-				},
-			];
-		}
-		const pick = ROUND_ONE?.picks.find((p) => p.mark === r.id);
-		const picked = pick ? candidatesOf(r).find((c) => c.id === pick.candidate)?.cell : undefined;
-		const reviewed = !!ROUND_ONE?.reviews?.includes(r.id);
-		const decided = !!designed && designed !== current;
-		const change: HeroChange | undefined = picked ? 'pick' : reviewed ? 'review' : decided ? 'designed' : undefined;
-		// A mark under review with nothing shipped yet (Community) shows its first drawn version, in To be only.
-		const drawn = reviewed ? candidatesOf(r).find((c) => c.cell)?.cell : undefined;
-		const next = picked ?? (decided ? designed : (current ?? drawn));
-		if (!current && !next) return [];
-		return [{ r, current, next, changed: !!change, change, name: undefined, order: 0 }];
+		const at = HERO_TILES.findIndex((t) => t.id === r.id);
+		const nextAt = HERO_NEXT_TILES.findIndex((t) => t.id === r.id);
+		if (at < 0 && nextAt < 0) return [];
+		const drawn = HERO_NEXT_TILES[nextAt];
+		// Before wears the shipped names: the menu used the same ones then, and only its tiles changed.
+		const next = drawn && !PROPOSED_SET ? { ...drawn, name: HERO_TILES[at]?.name ?? drawn.name } : drawn;
+		const change: HeroChange | undefined =
+			!PROPOSED_SET || !next
+				? undefined
+				: PROPOSED_SET.tiles[r.id]
+					? next.status === 'legacy'
+						? 'legacy'
+						: 'own'
+					: r[r.face]?.status === 'designed'
+						? 'designed'
+						: undefined;
+		return [{ r, current: HERO_TILES[at], next, change, at: at < 0 ? ROWS.length : at }];
 	}),
 }));
-/** The proposed set's fill, for the hero's second view: on every tile of the set. */
-const HERO_FILL = setFillAttrs(PROPOSED_SET);
-const HERO_NEXT = PROPOSED_SET?.name ?? 'To be';
+const HERO_NEXT = PROPOSED_SET?.name ?? 'Before';
 const HERO_CHANGE: Record<HeroChange, { dot: Status; title: string }> = {
-	pick: { dot: 'exploring', title: `${ROUND_ONE?.label ?? 'Round 1'}: its pick` },
-	review: { dot: 'exploring', title: `${ROUND_ONE?.label ?? 'Round 1'}: to be redrawn` },
 	designed: { dot: 'designed', title: 'Designed: approved, to build' },
 	own: { dot: 'exploring', title: `${HERO_NEXT}: drawn by the set, proposed` },
 	legacy: { dot: 'legacy', title: 'Legacy: kept on record, not for the live website' },
 };
-const heroShipped = HERO.flatMap((g) => g.items).filter((x) => x.current).length;
-const heroChanges = HERO.flatMap((g) => g.items).filter((x) => x.change).length;
-const heroLegend = PROPOSED_SET
-	? `${HERO.flatMap((g) => g.items).filter((x) => x.changed).length} marks, ${heroChanges} of them redrawn or renamed, all at the set’s fill`
-	: `${heroChanges} changes in ${ROUND_ONE?.label ?? 'Round 1'}, the rest as they ship`;
+const heroDate = SHIPPED_SET.shipped?.toLocaleDateString('en-GB', {
+	day: 'numeric',
+	month: 'short',
+	year: 'numeric',
+	timeZone: 'UTC',
+});
+const heroLive = HERO_TILES.filter((t) => t.status !== 'legacy').length;
+const heroLegacy = HERO_TILES.length - heroLive;
+const heroLegend = `${SHIPPED_SET.name}: ${heroLive} marks${heroDate ? `, live since ${heroDate}` : ', as they ship'}`;
+const heroNextLegend = PROPOSED_SET
+	? `${HERO_NEXT_TILES.length} marks, ${HERO.flatMap((g) => g.items).filter((x) => x.change).length} of them redrawn or renamed, all at the set’s fill`
+	: `${NEXT_SET?.name}: ${HERO_NEXT_TILES.length} marks, as they were drawn before`;
 const roundOf = (id: string) => ROUNDS.find((rd) => rd.picks.some((p) => p.mark === id) || rd.reviews?.includes(id));
 const pickOf = (id: string) =>
 	ROUNDS.flatMap((rd) => rd.picks.map((p) => ({ ...p, round: rd }))).find((p) => p.mark === id);
@@ -2248,7 +2255,7 @@ const fillOf = (c?: Cell) => {
 	if (c.kind === 'mark') {
 		const fill = c.mark.fill ?? 'solid';
 		const hue = resolveHue(c.mark.accent) ?? '#17181c';
-		return fill === 'white' ? '#ffffff' : fill === 'wash' ? mixHex(hue, '#ffffff', 0.88) : hue;
+		return fill === 'white' ? '#ffffff' : fill === 'wash' || fill === 'tint' ? mixHex(hue, '#ffffff', 0.88) : hue;
 	}
 	if (c.kind === 'draft') return c.fill === 'white' ? '#ffffff' : c.fill === 'dark' ? '#17181c' : resolveHue(c.accent);
 	return undefined;
@@ -2403,7 +2410,7 @@ const sourcesOf = (r: (typeof ROWS)[number]) => {
 };
 const SHEETS = ROWS.map((r) => {
 	const bench = playOf(r);
-	const sig = faceOf(r, 'designed') ?? r[r.face]?.cell ?? r.glyph.cell;
+	const sig = faceOf(r) ?? r[r.face]?.cell ?? r.glyph.cell;
 	return {
 		r,
 		sig,
@@ -2470,7 +2477,7 @@ const SHEET_GROUNDS = GROUNDS;
 const formSvg = (raw: string) =>
 	raw.replace(
 		/<svg\b([^>]*)>/,
-		(_m, attrs: string) => `<svg${attrs.replace(/\s*\b(width|height|class)="[^"]*"/g, '')} aria-hidden="true">`
+		(_m, attrs: string) => `<svg${attrs.replace(/\s+(width|height|class)="[^"]*"/g, '')} aria-hidden="true">`
 	);
 const itemsOf = (s: (typeof allSubmenus)[number]) => s.groups.flatMap((g) => g.items);
 const MARK_ICONS = new Set(itemsOf(productsSubmenu).map((i) => i.icon));
@@ -2703,7 +2710,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 
 	{/* ── Hero: a band at the start, the set on it, current or to be, on the ground picked ── */}
 	{page === 'overview' && (
-		<header class="pr-hero" data-set="current" data-ground="dark" data-surface="dark" {...HERO_FILL}>
+		<header class="pr-hero" data-set="current" data-ground="dark" data-surface="dark">
 			<div class="pr-hero__inner">
 				<div class="pr-hero__text">
 					<div class="pr-hero__kicker">
@@ -2711,19 +2718,12 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 							<img class="pr-hero__logotype--ink" src={wordmarkUri('#212529')} width="200" alt="ThingsBoard" />
 							<img class="pr-hero__logotype--white" src={wordmarkUri('#ffffff')} width="200" alt="" />
 						</p>
-						<button type="button" class="pr-light" role="switch" aria-checked="false" aria-label="Day" data-hero-light>
-							<span class="pr-light__track" aria-hidden="true">
-								<span class="pr-light__knob">
-									<Icon name="tabler:moon-filled" class="pr-light__off" />
-									<Icon name="tabler:sun-filled" class="pr-light__on" />
-								</span>
-							</span>
-						</button>
 					</div>
 					<h1>Logo Room</h1>
 					<p class="pr-lede">
 						Every ThingsBoard product wears an app icon from one family, and this is where the team keeps that family
-						together. See the set as it ships today, follow what is changing, and take the files you need.
+						together. See the set as it ships today and what it replaced, follow what is changing, and take the files
+						you need.
 					</p>
 					<div class="pr-hero__go">
 						<Button href={STUDIO_HREF} variant="primary" size="md" icon="tabler:tools">
@@ -2738,21 +2738,39 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 					</div>
 				</div>
 				<div class="pr-hero__tools">
-					<span class="pg__seg" role="group" aria-label="Set">
-						<button type="button" data-hero-set="current" aria-pressed="true">
-							Current
-						</button>
-						<button type="button" data-hero-set="next" aria-pressed="false">
-							{HERO_NEXT}
-						</button>
-					</span>
+					{NEXT_SET && (
+						<span class="pg__seg" role="group" aria-label="Set">
+							<button type="button" data-hero-set="current" aria-pressed="true">
+								Current
+							</button>
+							<button type="button" data-hero-set="next" aria-pressed="false">
+								{HERO_NEXT}
+							</button>
+						</span>
+					)}
 					<span class="pr-hero__legend">
-						<span data-for-set="current">{heroShipped} marks, as they ship</span>
-						<span data-for-set="next">
-							<i class="pr-dot pr-dot--exploring" />
+						<span data-for-set="current">
 							{heroLegend}
+							{heroLegacy > 0 && (
+								<Fragment>
+									<i class="pr-dot pr-dot--legacy" />
+									{heroLegacy} legacy
+								</Fragment>
+							)}
+						</span>
+						<span data-for-set="next">
+							{PROPOSED_SET && <i class="pr-dot pr-dot--exploring" />}
+							{heroNextLegend}
 						</span>
 					</span>
+					<button type="button" class="pr-light" role="switch" aria-checked="false" aria-label="Day" data-hero-light>
+						<span class="pr-light__track" aria-hidden="true">
+							<span class="pr-light__knob">
+								<Icon name="tabler:moon-filled" class="pr-light__off" />
+								<Icon name="tabler:sun-filled" class="pr-light__on" />
+							</span>
+						</span>
+					</button>
 				</div>
 				<div class="pr-hero__groups">
 					{HERO.map((g) => (
@@ -2762,33 +2780,42 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 								{g.items.map((x) => (
 									<li
 										data-in-current={x.current ? 'true' : 'false'}
-										data-changed={x.changed ? 'true' : 'false'}
-										style={`--pr-hero-at: ${x.order}`}
+										data-in-next={x.next ? 'true' : 'false'}
+										data-legacy={x.current?.status === 'legacy' ? 'true' : undefined}
+										style={`--pr-hero-at: ${x.at}`}
 									>
 										<a class="pr-hero__item" href={`${SPEC_HREF}#map-${x.r.id}`} data-pick={x.r.id}>
 											<span class="pr-hero__tile">
 												{x.current && (
-													<span class="pr-hero__v" data-v="current">
-														<LogoCell cell={x.current} />
+													<span class="pr-hero__v pr-setfill" data-v="current" {...setFillAttrs(SHIPPED_SET)}>
+														<LogoCell cell={x.current.cell} />
 													</span>
 												)}
-												{x.changed && x.next && (
-													<span class="pr-hero__v" data-v="next">
-														<LogoCell cell={x.next} />
+												{x.next && (
+													<span class="pr-hero__v pr-setfill" data-v="next" {...setFillAttrs(NEXT_SET)}>
+														<LogoCell cell={x.next.cell} />
 													</span>
+												)}
+												{x.current?.status === 'legacy' && (
+													<i class="pr-dot pr-dot--legacy" data-for-set="current" title={HERO_CHANGE.legacy.title} />
 												)}
 												{x.change && (
-													<i class="pr-dot" data-next={HERO_CHANGE[x.change].dot} title={HERO_CHANGE[x.change].title} />
+													<i
+														class="pr-dot"
+														data-for-set="next"
+														data-next={HERO_CHANGE[x.change].dot}
+														title={HERO_CHANGE[x.change].title}
+													/>
 												)}
 											</span>
 											<span class="pr-hero__name">
-												{x.name ? (
+												{x.current && x.next && x.current.name !== x.next.name ? (
 													<Fragment>
-														<span data-for-set="current">{x.r.label}</span>
-														<span data-for-set="next">{x.name}</span>
+														<span data-for-set="current">{x.current.name}</span>
+														<span data-for-set="next">{x.next.name}</span>
 													</Fragment>
 												) : (
-													x.r.label
+													(x.current ?? x.next)?.name
 												)}
 											</span>
 										</a>
@@ -3112,7 +3139,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 									const r = rowById(id);
 									const pick = rd.picks.find((pk) => pk.mark === id);
 									const picked = r && pick ? candidatesOf(r).find((c) => c.id === pick.candidate)?.cell : undefined;
-									const cell = picked ?? (r && (faceOf(r, 'designed') ?? r[r.face]?.cell));
+									const cell = picked ?? (r && (faceOf(r) ?? r[r.face]?.cell));
 									return cell ? <LogoCell cell={atSize(cell, 48, false)} /> : null;
 								})}
 							</span>
@@ -3178,8 +3205,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 							<b>Set the fill</b>
 							<span>
 								in the bar’s Fill menu: how much of its tile the artwork takes, in steps named by a product’s share. 70
-								is how Mark draws it today, 78 the proposal the canvas opens on; no artwork reaches the tile’s curved
-								corners.
+								is as it ships; another step is a try on the open set. No artwork reaches the tile’s curved corners.
 							</span>
 						</li>
 						<li>
@@ -3220,7 +3246,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 												type="button"
 												class="pg__preset"
 												data-value={it.id}
-												aria-pressed={it.id === 'shipped' ? 'true' : 'false'}
+												aria-pressed={it.id === SHIPPED_SET.id ? 'true' : 'false'}
 												title={it.note}
 											>
 												<i class:list={['pr-dot', `pr-dot--${it.dot}`]} aria-hidden="true" />
@@ -3269,6 +3295,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 				</div>
 				<div
 					class="pg"
+					data-set-id={SHIPPED_SET.id}
 					data-ground="split"
 					data-size="m"
 					data-fill={FILL_LADDER}
@@ -3279,7 +3306,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 					<Fragment set:html={`<style>${OWN_TILE_CSS}</style>`} />
 					<div class="pg__bar">
 						{/* The set in force: the sidebar's list draws it. */}
-						<select data-presets class="pg__hidden" tabindex="-1" aria-hidden="true">
+						<select data-presets data-opens-on={SHIPPED_SET.id} class="pg__hidden" tabindex="-1" aria-hidden="true">
 							{PRESETS.map((s) => (
 								<option
 									value={s.id}
@@ -3495,7 +3522,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 												<p class="pg__set-name">{grp.name}</p>
 												<ul>
 													{grp.items.map((x) => (
-														<li class="pg__item" data-id={x.r.id} data-m={START[x.r.id]}>
+														<li class="pg__item" data-id={x.r.id} data-m={SHIPPED_SET.m[x.r.id]}>
 															<button
 																type="button"
 																class="pg__pick"
@@ -3574,7 +3601,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 															type="button"
 															class:list={['pg__fav', i === 0 && 'pg__fav--on']}
 															data-id={x.r.id}
-															data-m={START[x.r.id]}
+															data-m={SHIPPED_SET.m[x.r.id]}
 															data-url={x.r.id}
 															title={x.r.label}
 															aria-label={x.r.label}
@@ -3762,7 +3789,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 	)}
 
 	{/* ── Sets: each proposal as a whole, drawn, with what it settles ── */}
-	{page === 'bench' && SETS.some((x) => x.status !== 'shipped') && (
+	{page === 'bench' && (
 		<section class="pr-sec" id="sets">
 			<div class="pr-sec__head">
 				<h2>
@@ -3773,18 +3800,16 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 				</h2>
 				<p>
 					The whole family as one configuration: its members, their names and order, the tiles it draws itself and its
-					fill. A proposed set is based on the shipped one and leaves it untouched.
+					fill. One ships; a proposal is based on it and leaves it untouched, and takes its place once it is live.
 				</p>
 			</div>
 			<div class="pr-rounds">
-				{SETS.filter((x) => x.status !== 'shipped').map((set) => (
+				{SETS.map((set) => (
 					<article class="pr-round">
 						<header class="pr-round__head">
 							<b>{set.name}</b>
-							<span
-								class:list={['pr-status', set.status === 'proposed' ? 'pr-status--exploring' : 'pr-status--legacy']}
-							>
-								{set.status === 'proposed' ? 'Proposed' : 'Legacy'}
+							<span class:list={['pr-status', `pr-status--${set.status === 'proposed' ? 'exploring' : set.status}`]}>
+								{set.status === 'proposed' ? 'Proposed' : STATUS[set.status]}
 							</span>
 							<span class="pr-round__title">{set.title}</span>
 							<a class="pr-round__try" href="#workbench" data-round={set.id}>
@@ -4839,7 +4864,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 						return (
 							<li>
 								<span class="pr-actions__mark">
-									<LogoCell cell={atSize(faceOf(r, 'designed') ?? (face?.cell as Cell), 40, false)} />
+									<LogoCell cell={atSize(faceOf(r) ?? (face?.cell as Cell), 40, false)} />
 								</span>
 								<a class="pr-actions__name" href={`?mark=${r.id}`} data-pick={r.id}>
 									{r.label}
@@ -4897,7 +4922,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 					class="pgs"
 					data-ground="dark"
 					data-sheet={s.r.id}
-					data-m={START[s.r.id]}
+					data-m={SHIPPED_SET.m[s.r.id]}
 					style={`--pgs-ink: ${s.ink.light}; --pgs-ink-dark: ${s.ink.dark}`}
 					hidden
 				>
@@ -5234,7 +5259,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 								type="button"
 								class="pgs__off"
 								value="off"
-								aria-pressed={START[s.r.id] === 'off' ? 'true' : 'false'}
+								aria-pressed={SHIPPED_SET.m[s.r.id] === 'off' ? 'true' : 'false'}
 								hidden
 							>
 								Leave it out of the set
@@ -5246,7 +5271,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 											type="button"
 											class="pgs__conf-pick"
 											value={c.m}
-											aria-pressed={START[s.r.id] === c.m ? 'true' : 'false'}
+											aria-pressed={SHIPPED_SET.m[s.r.id] === c.m ? 'true' : 'false'}
 											disabled={!c.cell}
 											aria-label={c.cell ? `Use the ${c.label} in the set` : `${c.label}: missing`}
 										/>
@@ -5697,7 +5722,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 	 */
 	const glyphMarkup = (svg: string) =>
 		svg.trim().replace(/^<svg\b([^>]*)>/, (_m, attrs: string) => {
-			const kept = attrs.replace(/\s*\b(width|height|class|aria-hidden|focusable)="[^"]*"/g, '');
+			const kept = attrs.replace(/\s+(width|height|class|aria-hidden|focusable)="[^"]*"/g, '');
 			return `<svg${kept} class="lc-draft__glyph" aria-hidden="true" focusable="false">`;
 		});
 
@@ -6438,14 +6463,17 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 		const ownFill = () => String(openFill?.base ?? FILL_LADDER);
 		/**
 		 * The fill, drawn. A set with a base puts every kind at the bar's step, its rules as written; a
-		 * set with rules alone keeps them and leaves the rest on the ladder, which the step multiplies
-		 * (`data-fill` in the CSS).
+		 * set with rules alone leaves the rest on the ladder, and the step multiplies both (`data-fill` in
+		 * the CSS), so a rule keeps pace with the tiles beside it.
 		 */
 		const paintFill = () => {
 			const step = Number(root.dataset.fill ?? FILL_LADDER);
+			// A tile's own scale holds in a set with a base, and takes the step in a set on the ladder.
+			root.style.setProperty('--pg-own-fill', openFill?.base === undefined ? 'var(--pg-fill, 1)' : '1');
 			FILL_KINDS.forEach((k) => root.style.removeProperty(`--pg-k-${k}`));
 			const kinds = FILL_KINDS.filter((k) => openFill && (openFill.rules[k] ?? openFill.base) !== undefined);
-			kinds.forEach((k) => root.style.setProperty(`--pg-k-${k}`, String((openFill?.rules[k] ?? step) / 100)));
+			const tried = openFill?.base === undefined ? step / Number(FILL_LADDER) : 1;
+			kinds.forEach((k) => root.style.setProperty(`--pg-k-${k}`, String(((openFill?.rules[k] ?? step) / 100) * tried)));
 			if (kinds.length > 0) root.dataset.setFill = kinds.join(' ');
 			else delete root.dataset.setFill;
 			const btn = root.querySelector<HTMLElement>('.pg__row[data-global="fill"] .pg__menu-btn');
@@ -8281,7 +8309,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 
 		// A round linked from the Overview (?start=round-1) is loaded as the bench opens.
 		const start = params.get('start');
-		if (start) applyPreset(start);
+		if (start && presetOptionsOf().some((o) => o.value === start)) applyPreset(start);
 		else if (params.get('m')) {
 			const now = materials.map((s) => `${s.dataset.materialFor}:${pressed(s)?.value}`).join(',');
 			const same = presetOptionsOf().find((o) =>
@@ -8290,7 +8318,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 				)
 			);
 			showPreset(same?.value);
-		} else showPreset('shipped');
+		} else showPreset(presetSelect?.dataset.opensOn);
 		// A try of another fill on the set, where the address carries one.
 		const tried = params.get('f');
 		if (tried) setGlobal('fill', tried);
@@ -8736,15 +8764,12 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 		--band: #fff;
 		--band-ink: var(--color-text);
 		--band-soft: var(--color-text-secondary);
-		--glow: 14%;
 
 		position: relative;
-		isolation: isolate;
 		// The width of the window, straight under the section bar (see `.pr-toc`).
 		margin: -108px calc(50% - 50vw + var(--sbw, 0px) / 2) 0;
 		// Room inside the band at every width: the sides grow with the window, up to 80px.
 		padding: 96px clamp(32px, 6vw, 80px) 88px;
-		overflow: hidden;
 		background: var(--band);
 		color: var(--band-ink);
 
@@ -8752,41 +8777,22 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 			padding: 56px 16px 48px;
 		}
 
-		&::before {
-			content: '';
-			position: absolute;
-			z-index: -1;
-			inset: 0;
-			background-image: radial-gradient(color-mix(in srgb, var(--band-ink) 16%, transparent) 1px, transparent 1.6px);
-			background-size: 22px 22px;
-			-webkit-mask-image: radial-gradient(70% 80% at 50% 45%, #000, transparent 75%);
-			mask-image: radial-gradient(70% 80% at 50% 45%, #000, transparent 75%);
-		}
-
-		&::after {
-			content: '';
-			position: absolute;
-			z-index: -1;
-			top: -45%;
-			right: 15%;
-			width: 70%;
-			height: 130%;
-			background: radial-gradient(closest-side, color-mix(in srgb, #3d50f5 var(--glow), transparent), transparent);
-		}
-
-		// Lights on: a neutral wash, white running down from a breath of grey, and no glow.
+		// Two neutral grounds, so every colour on them is a tile's, each with a soft light from above.
+		// Lights on: a grey a step down from white, which the white tiles and the pale tints both stand
+		// off, deepening toward the foot.
 		&[data-ground='white'] {
-			--band: linear-gradient(180deg, #f3f4f6 0%, #fff 100%);
-			--band-ring: #f7f8f9;
-			--glow: 0%;
+			--band: linear-gradient(180deg, #f6f7f9 0%, #d3d6de 100%);
+			--band-ring: #ebedf0;
+			--tile-edge: rgba(16, 24, 40, 0.08);
 		}
 
+		// Lights off: the footer's black, the ground the dark tiles are drawn for, a grey light at its top.
 		&[data-ground='dark'] {
-			--band: #{$night};
-			--band-ring: #{$night};
+			--band: radial-gradient(100% 80% at 62% 0%, #303238 0%, #000 100%) #000;
+			--band-ring: #1c1d21;
 			--band-ink: #fff;
 			--band-soft: rgba(255, 255, 255, 0.64);
-			--glow: 30%;
+			--tile-edge: rgba(255, 255, 255, 0.1);
 		}
 	}
 
@@ -8803,20 +8809,19 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 		.pr-hero__inner {
 			grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
 			grid-template-areas:
-				'text groups'
-				'tools groups';
-			align-items: center;
+				'text tools'
+				'text groups';
+			align-items: start;
 			gap: 28px 64px;
 		}
 
 		.pr-hero__text {
 			grid-area: text;
-			align-self: end;
+			align-self: center;
 		}
 
 		.pr-hero__tools {
 			grid-area: tools;
-			align-self: start;
 		}
 
 		.pr-hero__groups {
@@ -8890,9 +8895,12 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 		text-wrap: pretty;
 	}
 
+	// The view's controls, over the tiles they change: the set, what it is, and the ground at the end of
+	// the row, the width of the widest group.
 	.pr-hero__tools {
 		display: flex;
 		flex-wrap: wrap;
+		max-width: 658px;
 		align-items: center;
 		gap: 10px 16px;
 	}
@@ -8966,25 +8974,6 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 		color: var(--band-soft);
 	}
 
-	// To be at its round's fill: every tile of the set, the ones the round does not touch included.
-	@each $kind, $glyph, $step in (logo, logo, icon), (icon, icon, icon), (product, product, product),
-		(wide, product-wide, wide)
-	{
-		.pr-hero[data-set='next'][data-set-fill~='#{$kind}'] .pr-hero__tile :global(.ui-mark__glyph--#{$glyph}) {
-			width: calc(var(--mark-size) * var(--pg-k-#{$kind}));
-			height: calc(var(--mark-size) * var(--pg-k-#{$kind}));
-		}
-
-		@if $kind != logo {
-			.pr-hero[data-set='next'][data-set-fill~='#{$kind}']
-				.pr-hero__tile
-				:global(.lc-draft--step-#{$step}:not(.lc-draft--scaled) .lc-draft__glyph) {
-				width: calc(var(--lc-size) * var(--pg-k-#{$kind}));
-				max-height: calc(var(--lc-size) * var(--pg-k-#{$kind}));
-			}
-		}
-	}
-
 	// Each mark opens its sheet (and links to its row in the map without script): a soft plate on hover,
 	// the tile lifting toward the reader.
 	.pr-hero__item {
@@ -9036,6 +9025,8 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 	.pr-hero__name {
 		display: block;
 		max-width: 100%;
+		// Two lines kept for every name: a set with shorter names leaves the rows where they are.
+		min-height: 2.6em;
 		line-height: 1.3;
 		text-wrap: balance;
 	}
@@ -9051,23 +9042,28 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 		box-shadow: 0 0 0 3px var(--band-ring, #fff);
 	}
 
-	// Current, the default: the set as it ships, no dots, nothing marked.
+	// Current, the default: the set as it ships, in its order. Only a legacy mark has a dot.
 	.pr-hero[data-set='current'] {
 		[data-v='next'],
-		li[data-in-current='false'],
-		.pr-hero__tile .pr-dot {
+		li[data-in-current='false'] {
 			display: none;
+		}
+
+		// A legacy mark steps back from the live ones.
+		li[data-legacy='true']:not(:hover, :focus-within) {
+			opacity: 0.55;
+			filter: saturate(0.6);
 		}
 	}
 
-	// To be shows only the delta: each change at full strength with its dot, the marks that stay as
-	// they ship stepped back.
+	// The other set, proposed or replaced: its own tiles, a proposal's changes with their dots, and a
+	// mark it does not hold stepped back.
 	.pr-hero[data-set='next'] {
-		li[data-changed='true'] [data-v='current'] {
+		li[data-in-next='true'] [data-v='current'] {
 			display: none;
 		}
 
-		li[data-changed='false'] {
+		li[data-in-next='false'] {
 			opacity: 0.32;
 			filter: saturate(0.4);
 		}
@@ -9083,14 +9079,10 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 		.pr-dot[data-next='legacy'] {
 			--dot: #{map.get($dot, legacy)};
 		}
-
-		// The proposed set lists the marks in its own order, within each group.
-		.pr-hero__group li {
-			order: var(--pr-hero-at, 0);
-		}
 	}
 
 	.pr-hero__groups li {
+		order: var(--pr-hero-at, 0);
 		transition:
 			opacity 0.25s,
 			filter 0.25s;
@@ -9100,10 +9092,12 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 		}
 	}
 
-	// A white tile's edge on night: the hairline, since the lift is lost there.
-	.pr-hero[data-surface='dark'] :global(.ui-mark--white),
-	.pr-hero[data-surface='dark'] :global(.lc-draft--white) {
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
+	// The quiet tiles' edge, a hairline on both grounds; the lift under it shows on the light one. A
+	// Colour tile needs none.
+	.pr-hero :global(:is(.ui-mark--white, .lc-draft--white, .lc-draft--tint, .lc-draft--glass, .lc-draft--waves)) {
+		box-shadow:
+			0 0 0 1px var(--tile-edge),
+			var(--elev-mark);
 	}
 
 	// The section bar comes first, the width of the window under the area bar, before the hero: up past
@@ -9560,6 +9554,11 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 			margin: 0 0 14px;
 			color: rgba(255, 255, 255, 0.5);
 		}
+	}
+
+	// The icon at the name's line, however far the text beside it wraps.
+	.pr-foot .pr-list li {
+		align-items: start;
 	}
 
 	.pr-foot__group--wide .pr-list {
@@ -11357,6 +11356,11 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 		}
 	}
 
+	// On the hero's grey the lit track is a step down from the ground.
+	.pr-hero .pr-light[aria-checked='true'] .pr-light__track {
+		background: #d3d5dc;
+	}
+
 	.pr-light__knob {
 		position: absolute;
 		top: 3px;
@@ -11649,7 +11653,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 	// every value is Mark's own (its widest, 70 of 88, is under the cap).
 	$fill-cap: 0.8125;
 
-	@each $kind, $var in (icon: --mark-icon, logo: --mark-logo, product: --mark-product, product-wide: --mark-wide) {
+	@each $kind, $var in (icon: --mark-art, logo: --mark-art, product: --mark-art, product-wide: --mark-wide) {
 		.pg__tile :global(.ui-mark__glyph--#{$kind}) {
 			width: min(calc(var(#{$var}) * var(--pg-fill, 1)), calc(var(--mark-size) * #{$fill-cap}));
 			height: min(calc(var(#{$var}) * var(--pg-fill, 1)), calc(var(--mark-size) * #{$fill-cap}));
@@ -11680,10 +11684,12 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 		}
 	}
 
-	// A tile that states its own scale departs from the set's fill, and from the bar's.
+	// A tile that states its own scale departs from the set's fill. In a set with a base it holds against
+	// the bar's step; in a set on the ladder, as the shipped one, the step multiplies it with the rest
+	// (`--pg-own-fill`, from the script).
 	.pg .pg__tile :global(.lc-draft.lc-draft--scaled .lc-draft__glyph) {
-		width: var(--lc-art);
-		max-height: var(--lc-art);
+		width: min(calc(var(--lc-art) * var(--pg-own-fill, 1)), calc(var(--lc-size) * #{$fill-cap}));
+		max-height: min(calc(var(--lc-art) * var(--pg-own-fill, 1)), calc(var(--lc-size) * #{$fill-cap}));
 	}
 
 	// On a dark ground a white or black tile shows its edge with the hairline: the lift is lost there.
@@ -14013,7 +14019,7 @@ const NEXT_STEPS: (Action & { body: string })[] = [
 		gap: 8px;
 	}
 
-	// A round's set off the canvas, at the round's fill: every tile, by its kind of artwork.
+	// A set off the canvas, at its own fill: every tile, by its kind of artwork.
 	@each $kind, $glyph, $step in (logo, logo, icon), (icon, icon, icon), (product, product, product),
 		(wide, product-wide, wide)
 	{
