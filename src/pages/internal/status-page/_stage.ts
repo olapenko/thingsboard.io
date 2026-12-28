@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CloudRegion } from '@util/cloud-regions';
+import type { CloudRegion, CloudRegionId } from '@util/cloud-regions';
 
 /**
  * THE STATUS PAGE'S STAGE. The page is not part of this site: a Cloudflare worker serves it as one
@@ -12,7 +12,6 @@ const ROOT = join(process.cwd(), 'prototypes/status-page');
 export const STAGE = '/internal/status-page/stage';
 
 export const VARIANTS = {
-	before: 'before/index.html',
 	after: 'index.html',
 	checks: 'index.html',
 	updates: 'index.html',
@@ -40,6 +39,18 @@ export type Scenario = (typeof SCENARIOS)[number]['id'];
 export const SCENARIO_GROUPS = Object.entries(Object.groupBy(SCENARIOS, (s) => s.group));
 /** The states with an answer. While loading nothing is asked for, and a failed load finds no file. */
 export const ANSWERED = SCENARIOS.filter((s) => s.id !== 'loading' && s.id !== 'error');
+/**
+ * ThingsBoard Cloud has a state more. A state is North America's and Europe is fine, but in this one it is the other way
+ * round, to see from one region that the other is down.
+ */
+export const EUROPE_DOWN = { id: 'europe-down', label: 'Europe is down' } as const;
+/** Its group in the lists of states, which only ThingsBoard Cloud's have. */
+export const CLOUD_GROUP = ['The other region', [EUROPE_DOWN]] as const;
+export type CloudScenario = Scenario | typeof EUROPE_DOWN.id;
+export const regionScenario = (region: CloudRegionId, scenario: CloudScenario): Scenario => {
+	if (scenario === EUROPE_DOWN.id) return region === 'eu' ? 'unavailable' : 'operational';
+	return region === 'eu' ? 'operational' : scenario;
+};
 const ASKING = '\nloadData();\nsetInterval(loadData, 30000);\n';
 
 interface Point {
@@ -363,8 +374,8 @@ export const archiveJson = async (scenario: Scenario): Promise<Archive> => (awai
 /** The button is far down the page: this tells the lab it is there, and the lab scrolls to it when the switch was just turned on. */
 const SAY_UPDATES = `<script>(function(){var seen=new MutationObserver(function(){if(!document.querySelector(".updates-open"))return;seen.disconnect();parent.postMessage("updates-ready",location.origin)});seen.observe(document.getElementById("app"),{childList:true})})()</script>`;
 
-/** Puts the framed page in the state its query asks for: `?theme=` from the workbench, `?view=` for the live page's tab. */
-const STATE_SCRIPT = `<script>(function(){var q=new URLSearchParams(location.search),t=q.get("theme"),v=q.get("view");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(v&&!location.hash)history.replaceState(null,"","#"+v)})()</script>`;
+/** Puts the framed page in the theme the workbench asks for in its query. */
+const THEME_SCRIPT = `<script>(function(){var t=new URLSearchParams(location.search).get("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;})()</script>`;
 
 /**
  * What ThingsBoard Cloud's checks reach, one list per region. PLACEHOLDER: nobody has told us what is measured for Cloud,
@@ -417,7 +428,7 @@ export async function stagePage(variant: Variant, scenario: Scenario): Promise<s
 		.replace('"/archive.json?v="', `"${data}/archive.json?v="`)
 		.replace(/"\/favicon\.svg[^"]*"/, '"/favicon.svg"')
 		.replaceAll('/fonts/ubuntu-', `${STAGE}/fonts/ubuntu-`)
-		.replace('<style>', `${STATE_SCRIPT}\n<style>`);
+		.replace('<style>', `${THEME_SCRIPT}\n<style>`);
 }
 
 /**
@@ -428,9 +439,14 @@ export async function stagePage(variant: Variant, scenario: Scenario): Promise<s
  */
 export async function cloudParts(
 	region: CloudRegion,
-	scenario: Scenario
+	other: CloudRegion,
+	picked: CloudScenario
 ): Promise<{ css: string; content: string; script: string }> {
-	const html = await readFile(join(ROOT, VARIANTS.after), 'utf8');
+	const [html, regions] = await Promise.all(
+		[VARIANTS.after, 'regions.js'].map((file) => readFile(join(ROOT, file), 'utf8'))
+	);
+	const scenario = regionScenario(region.id, picked);
+	const live = (of: CloudRegion) => `${STAGE}/data/cloud/${of.id}/${regionScenario(of.id, picked)}/live.json`;
 	const between = (from: string, to: string) => {
 		const start = html.indexOf(from);
 		const end = html.indexOf(to, start);
@@ -455,7 +471,7 @@ export async function cloudParts(
 	// Its theme switch goes with its footer.
 	script = swap(script, /\/\/ System is what a reader has[\s\S]*?(?=\/\/ The rows change shape)/, '');
 	if (scenario === 'loading') script = swap(script, ASKING, '\n');
-	script = swap(script, '"/live.json"', `"${STAGE}/data/cloud/${region.id}/${scenario}/live.json"`);
+	script = swap(script, '"/live.json"', `"${live(region)}"`);
 	script = swap(script, '"/archive.json?v="', `"${data}/archive.json?v="`);
 
 	script = swap(
@@ -475,6 +491,8 @@ export async function cloudParts(
 		'if (top < 8)',
 		'if (top < document.querySelector("header").getBoundingClientRect().bottom + 8)'
 	);
+
+	script += swap(regions, /(?<=var OTHER_REGION = ).*(?=;)/, JSON.stringify({ id: other.id, url: live(other) }));
 
 	return {
 		css: `@scope (.status, .status-tip) {${css}}`,

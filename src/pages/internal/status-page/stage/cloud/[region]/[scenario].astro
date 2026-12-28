@@ -1,34 +1,38 @@
 ---
 import BaseLayout from '@layouts/BaseLayout.astro';
 import Link from '@components/ui/Link.astro';
+import Mark from '@components/ui/Mark.astro';
 import Segmented from '@components/ui/Segmented.astro';
 import StageState from '@root/pages/internal/chrome/stage/_StageState.astro';
-import { SCENARIOS, cloudParts, type Scenario } from '@root/pages/internal/status-page/_stage';
+import { EUROPE_DOWN, SCENARIOS, cloudParts } from '@root/pages/internal/status-page/_stage';
 import { CLOUD_REGIONS } from '@util/cloud-regions';
 
 /**
  * THE STATUS PAGE FOR THINGSBOARD CLOUD: public, so it is a page of the site, with the site's bar, menu and footer. What
  * is between them is `prototypes/status-page/index.html`, the file the Private Cloud page is.
  *
- * Its header differs in two things. There is no customer to name, so the title is the product's; and Cloud runs in two
- * regions that fail apart from each other, so the header has a switch between them. Each region has an address of its
- * own, which can be sent to someone.
+ * Its header differs in two things. There is no customer to name, so the title is the product's, with its mark; and Cloud
+ * runs in two regions that fail apart from each other, so the header has a switch between them, where the region
+ * that is not open shows its status (`regions.js` beside the page). Each has an address of its own, to send to someone.
  *
  * The measurements are the QA instance's, as in the other versions, NOT Cloud's own; the addresses are Cloud's public ones
- * (`cloudLiveJson` in `_stage.ts`). Europe is always operational here, so that a state picked in the lab shows trouble in
- * one region and not in the other.
+ * (`cloudLiveJson` in `_stage.ts`). Europe is operational here except in "Europe is down", so that a state picked in the
+ * lab shows trouble in one region and not in the other.
  */
 export function getStaticPaths() {
 	return CLOUD_REGIONS.flatMap((region) =>
-		SCENARIOS.map((s) => ({ params: { region: region.id, scenario: s.id }, props: { region, scenario: s.id } }))
+		[...SCENARIOS, EUROPE_DOWN].map((s) => ({
+			params: { region: region.id, scenario: s.id },
+			props: { region, scenario: s.id },
+		}))
 	);
 }
 
 const { region, scenario } = Astro.props;
-const shown: Scenario = region.id === 'eu' ? 'operational' : scenario;
+const other = CLOUD_REGIONS.find((r) => r !== region)!;
 // The switch's thumb is white in the dark theme too, where the kit's own ink for the chosen label is near white.
 const INK = '#17181c';
-const { css, content, script } = await cloudParts(region, shown);
+const { css, content, script } = await cloudParts(region, other, scenario);
 ---
 
 <BaseLayout
@@ -41,21 +45,33 @@ const { css, content, script } = await cloudParts(region, shown);
 	<div class="status not-content">
 		<div class="shell">
 			<div class="cloud-head" data-region={region.id}>
-				<div>
-					<h1 class="cloud-head__title">ThingsBoard Cloud status</h1>
-					<p class="cloud-head__address">
-						<Link href={`https://${region.host}`} size="sm" external>
-							{region.host}
-						</Link>
-					</p>
+				<div class="cloud-head__name">
+					<Mark size={{ base: 40, md: 48, lg: 64 }} logo="thingsboard" />
+					<div>
+						<h1 class="cloud-head__title">ThingsBoard Cloud status</h1>
+						<p class="cloud-head__address">
+							<Link href={`https://${region.host}`} size="sm" external>
+								{region.host}
+							</Link>
+						</p>
+					</div>
 				</div>
 				<Segmented
 					label="Region"
 					name="status-region"
 					size="sm"
 					selected={CLOUD_REGIONS.indexOf(region)}
-					options={CLOUD_REGIONS.map((r) => ({ label: r.name, value: r.id, color: INK }))}
-				/>
+					options={CLOUD_REGIONS.map((r) => ({
+						label: r.name,
+						value: r.id,
+						color: INK,
+						describedBy: r === other ? 'other-region-status' : undefined,
+					}))}
+				>
+					{other.id === 'us' && <span slot="us" class="region-mark" />}
+					{other.id === 'eu' && <span slot="eu" class="region-mark" />}
+				</Segmented>
+				<span id="other-region-status" hidden />
 			</div>
 			<Fragment set:html={content} />
 		</div>
@@ -101,6 +117,23 @@ const { css, content, script } = await cloudParts(region, shown);
 		}
 	}
 
+	.cloud-head__name {
+		display: flex;
+		align-items: center;
+		gap: $spacing-4;
+
+		/* One line of title on a phone of 375px; where it takes two, the mark stays with the first */
+		@include media-down(md) {
+			align-items: flex-start;
+			gap: $spacing-2;
+		}
+
+		/* The brand indigo in both themes: its light tone for dark leaves the white symbol too faint */
+		:global(.ui-mark) {
+			--mark-fill: #{$color-brand};
+		}
+	}
+
 	.cloud-head__title {
 		@include type-section;
 		margin: 0;
@@ -108,5 +141,28 @@ const { css, content, script } = await cloudParts(region, shown);
 
 	.cloud-head__address {
 		margin: $spacing-2 0 0;
+	}
+
+	/* The other region's status, before its name like a service's. The place is kept while it loads. */
+	.cloud-head :global(.ui-seg__extra) {
+		order: -1;
+	}
+
+	.region-mark,
+	.region-mark :global(.icon) {
+		display: block;
+		width: 16px;
+		height: 16px;
+	}
+
+	/* "North America" with its icon: as wide without it, or the switch would jump from one region's page to the other's.
+	   On a phone the options share the row, and at 320px it needs narrower sides. */
+	.cloud-head :global(.ui-seg__opt) {
+		min-width: 142px;
+
+		@include media-down(sm) {
+			min-width: 0;
+			padding-inline: $spacing-2;
+		}
 	}
 </style>

@@ -14,7 +14,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ANSWERED, SCENARIO_GROUPS } from '../../src/pages/internal/status-page/_stage.ts';
+import { ANSWERED, CLOUD_GROUP, SCENARIO_GROUPS } from '../../src/pages/internal/status-page/_stage.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -95,11 +95,17 @@ const setAttr = (node, name, value) => {
 	else node.attrs.push({ name, value });
 };
 
-/** The list at the bottom: the lab's states. */
-const strip = `<nav class="preview" aria-label="Preview"><a href="index.html">Summary</a><select id="preview-state" aria-label="State to show" autocomplete="off">${SCENARIO_GROUPS.map(
-	([name, states]) =>
-		`<optgroup label="${name}">${states.map((s) => `<option value="${s.id}">${s.label}</option>`).join('')}</optgroup>`
-).join('')}</select></nav>`;
+/** The list at the bottom: the lab's states, and those that only this page has. */
+const strip = (own = []) =>
+	`<nav class="preview" aria-label="Preview"><a href="index.html">Summary</a><select id="preview-state" aria-label="State to show" autocomplete="off">${[
+		...SCENARIO_GROUPS,
+		...own,
+	]
+		.map(
+			([name, states]) =>
+				`<optgroup label="${name}">${states.map((s) => `<option value="${s.id}">${s.label}</option>`).join('')}</optgroup>`
+		)
+		.join('')}</select></nav>`;
 const search = (words) => `<meta name="claude:search" content="${words}">`;
 
 // What is only a draft stays in the lab: its code is taken out, not just switched off.
@@ -133,7 +139,7 @@ const PATIENCE = ['FETCH_TIMEOUT_MS = 15000', 'FETCH_TIMEOUT_MS = window.preview
 				`</title>\n${search('A status page for one Private Cloud customer: overall status, 90 days of uptime bars for each service, and a list of incidents. A design preview with sample data.')}\n${FONTS}`
 			)
 			.replace('</head>', '<link rel="stylesheet" href="css/shell.css">\n<script src="js/data.js"></script>\n</head>')
-			.replace('</body>', `${strip}\n</body>`)
+			.replace('</body>', `${strip()}\n</body>`)
 	);
 }
 
@@ -149,8 +155,8 @@ const DROP = (node) =>
 const OURS = `${STAGE}/cloud/us/operational/`;
 let cloudCss = '';
 for (const region of [
-	{ id: 'us', file: 'cloud', other: 'cloud-europe' },
-	{ id: 'eu', file: 'cloud-europe', other: 'cloud' },
+	{ id: 'us', otherId: 'eu', file: 'cloud', other: 'cloud-europe', own: [CLOUD_GROUP] },
+	{ id: 'eu', otherId: 'us', file: 'cloud-europe', other: 'cloud' },
 ]) {
 	const doc = parse(await (await get(`${STAGE}/cloud/${region.id}/operational/`)).text());
 	const css = [];
@@ -186,10 +192,16 @@ for (const region of [
 		}
 		if (node.nodeName === 'script') {
 			const child = node.childNodes[0];
-			if (child.value.includes('var SEVERITY')) child.value = withoutDrafts(must(child.value, ...PATIENCE));
-			child.value = ownTheme(child.value)
-				.replace(/"[^"]*\/data\/cloud\/\w+\/operational\/live\.json"/, '"data/live.json"')
-				.replace(/"[^"]*\/data\/operational\/archive\.json\?v="/, '"data/archive.json?v="');
+			if (child.value.includes('var SEVERITY')) {
+				const live = (id) => `"${STAGE}/data/cloud/${id}/operational/live.json"`;
+				child.value = withoutDrafts(must(child.value, ...PATIENCE));
+				child.value = must(child.value, live(region.id), '"data/live.json"');
+				child.value = must(child.value, live(region.otherId), '"data/other-region.json"');
+			}
+			child.value = ownTheme(child.value).replace(
+				/"[^"]*\/data\/operational\/archive\.json\?v="/,
+				'"data/archive.json?v="'
+			);
 		}
 	}
 
@@ -214,7 +226,7 @@ for (const region of [
 					`<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ThingsBoard Cloud status</title>\n${search('A public status page for ThingsBoard Cloud: overall status, a switch between North America and Europe, 90 days of uptime bars for each service, and a list of incidents. A design preview with sample data.')}\n${FONTS}\n<link rel="stylesheet" href="css/cloud.css">\n<link rel="stylesheet" href="css/shell.css">\n${head.replace(/<head>|<title>[\s\S]*<\/title>/g, '')}<script src="js/data.js"></script>`
 			)
 			.replace('class="cloud-head', `data-other="${region.other}.html" class="cloud-head`)
-			.replace('</body>', `${strip}\n<script type="module" src="js/cloud.js"></script>\n</body>`)
+			.replace('</body>', `${strip(region.own)}\n<script type="module" src="js/cloud.js"></script>\n</body>`)
 	);
 }
 write('css/cloud.css', cloudCss);

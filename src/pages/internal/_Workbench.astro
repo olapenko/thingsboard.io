@@ -9,22 +9,28 @@ import { Icon } from 'astro-icon/components';
  * from the `brief` slot. The controls — the state every frame on the page is judged in, from the
  * `controls` slot (`_StateControls`), plus any control the page adds. Then the tabs: one per
  * `_Direction` in the default slot, the one in use first with its check, the open one in the URL
- * (`#tab=<slug>`) so a tab can be linked. Below them, the open direction.
+ * (`#tab=<slug>`) so a tab can be linked. Below them, the open direction. Directions with a `group` get a
+ * switch between the groups, first among the controls; a group with one direction shows no tabs.
  *
  * Without script every direction stacks under its own heading, so the page still reads.
  */
 interface Props {
 	title: string;
 	description?: string;
+	/** What the directions' groups are, for the switch between them: "Product". */
+	groups?: string;
 }
 
-const { title, description } = Astro.props;
+const { title, description, groups = 'Group' } = Astro.props;
 ---
 
 <PlaygroundLayout {title} {description}>
 	<div class="wb">
 		<slot name="brief" />
 		<div class="wb__controls">
+			<div class="page-ctl" role="group" aria-label={groups} data-wb-groups hidden>
+				<span class="page-ctl__name">{groups}</span>
+			</div>
 			<slot name="controls" />
 		</div>
 		<div class="wb__tabs" role="tablist" aria-label="Directions" data-wb-tabs hidden></div>
@@ -50,23 +56,34 @@ const { title, description } = Astro.props;
 	const dirs = [...document.querySelectorAll<HTMLElement>('[data-direction]')];
 	const tpl = document.getElementById('wb-tab') as HTMLTemplateElement | null;
 	const check = document.querySelector('.wb__check-src svg');
+	const switcher = document.querySelector<HTMLElement>('[data-wb-groups]');
 
 	if (tabs && tpl && dirs.length > 1) {
-		// The one in use first: it is the reference the others are judged against. A `primary` proposal goes before it.
-		const rank = (d: HTMLElement) => ('dirPrimary' in d.dataset ? 2 : 'dirShipping' in d.dataset ? 1 : 0);
-		dirs.sort((a, b) => rank(b) - rank(a));
+		// The one in use first: it is the reference the others are judged against.
+		dirs.sort((a, b) => Number('dirShipping' in b.dataset) - Number('dirShipping' in a.dataset));
 		const parent = dirs[0].parentElement!;
 		dirs.forEach((d) => parent.append(d));
 
+		const groupOf = (slug?: string) => dirs.find((d) => d.dataset.direction === slug)?.dataset.dirGroup;
+		/** The direction each group was left on. */
+		const last = new Map<string | undefined, string>();
+
 		const open = (slug: string, push: boolean) => {
+			const group = groupOf(slug);
+			last.set(group, slug);
 			dirs.forEach((d) => {
 				d.hidden = d.dataset.direction !== slug;
+			});
+			switcher?.querySelectorAll('button').forEach((b) => {
+				b.setAttribute('aria-pressed', String(b.textContent === group));
 			});
 			tabs.querySelectorAll<HTMLButtonElement>('[role=tab]').forEach((t) => {
 				const on = t.dataset.for === slug;
 				t.setAttribute('aria-selected', String(on));
 				t.tabIndex = on ? 0 : -1;
+				t.hidden = groupOf(t.dataset.for) !== group;
 			});
+			tabs.hidden = tabs.querySelectorAll('[role=tab]:not([hidden])').length < 2;
 			if (push) history.replaceState(null, '', `#tab=${slug}`);
 			// The frames in it load now (`_Frames`): a frame in a hidden tab never intersects anything.
 			document.dispatchEvent(new CustomEvent('direction-open', { detail: slug }));
@@ -81,10 +98,24 @@ const { title, description } = Astro.props;
 			tabs.append(tab);
 		});
 
+		const groups = new Set(dirs.flatMap((d) => d.dataset.dirGroup ?? []));
+		if (switcher && groups.size > 1) {
+			groups.forEach((group) => {
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.textContent = group;
+				button.addEventListener('click', () =>
+					open(last.get(group) ?? dirs.find((d) => d.dataset.dirGroup === group)!.dataset.direction!, true)
+				);
+				switcher.append(button);
+			});
+			switcher.hidden = false;
+		}
+
 		// Arrow keys move between tabs, as a tablist's do.
 		tabs.addEventListener('keydown', (e) => {
 			if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
-			const list = [...tabs.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+			const list = [...tabs.querySelectorAll<HTMLButtonElement>('[role=tab]:not([hidden])')];
 			const i = list.findIndex((t) => t.getAttribute('aria-selected') === 'true');
 			const n = list.length;
 			const next = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n;
@@ -93,7 +124,6 @@ const { title, description } = Astro.props;
 			list[next].click();
 		});
 
-		tabs.hidden = false;
 		const wanted = new URLSearchParams(location.hash.slice(1)).get('tab');
 		const first = dirs.find((d) => d.dataset.direction === wanted) ?? dirs[0];
 		open(first.dataset.direction!, false);
@@ -116,7 +146,7 @@ const { title, description } = Astro.props;
 		margin: 0 auto;
 		width: 100%;
 
-		&:empty {
+		&:not(:has(> :not([hidden]))) {
 			display: none;
 		}
 	}
@@ -130,6 +160,10 @@ const { title, description } = Astro.props;
 		margin: 0 auto;
 		padding-bottom: $spacing-3;
 		border-bottom: 1px solid var(--color-border, #ebebeb);
+
+		&[hidden] {
+			display: none;
+		}
 	}
 
 	.wb__tab {
@@ -144,6 +178,10 @@ const { title, description } = Astro.props;
 		background: transparent;
 		color: var(--color-text-secondary, #5b616e);
 		cursor: pointer;
+
+		&[hidden] {
+			display: none;
+		}
 
 		&:hover {
 			background: var(--sl-color-gray-6, #f2f3f7);
@@ -261,6 +299,10 @@ const { title, description } = Astro.props;
 		border: 1px solid var(--color-border, #ebebeb);
 		border-radius: $radius-md;
 		background: #fff;
+
+		&[hidden] {
+			display: none;
+		}
 
 		button {
 			@include type-small-strong;

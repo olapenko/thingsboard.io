@@ -14,8 +14,8 @@ import { HOME_COMPOSITIONS, compositionHref } from '@data/home-compositions';
  *   (the tokens), Type (the role ladder, and a page read live against it), Components (the `ui/`
  *   kit, live) and Inventory (where the pages use what, harvested from them). `_design.ts` is its
  *   registry, so a page is added there.
- * - STATUS PAGE: the Private Cloud status page, which ships from its own worker and not from this
- *   site: a plain HTML prototype in frames (`status-page/`, `prototypes/status-page/`).
+ * - STATUS PAGE: the status pages of Private Cloud and ThingsBoard Cloud. The first ships from its own worker and not from
+ *   this site: a plain HTML prototype in frames (`status-page/`, `prototypes/status-page/`).
  *
  * The other areas the FE-handoff sandbox had for the homepage — Components (its sections) and Flows
  * (sign-up, sign-in) — are still to be rebuilt on `_Workbench`; this file is where they are added,

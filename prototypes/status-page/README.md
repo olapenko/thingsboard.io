@@ -1,4 +1,6 @@
-# Private Cloud status page, reskinned
+# The status page, reskinned
+
+For Private Cloud, with a version for ThingsBoard Cloud (its own section below).
 
 **This prototype needs integration.** The status page does not ship from this site: a Cloudflare worker
 serves it as one HTML file and two JSON files. Nothing here reaches customers until the worker takes it.
@@ -7,11 +9,12 @@ serves it as one HTML file and two JSON files. Nothing here reaches customers un
 | --- | --- |
 | `index.html` | **The primary version: one page, 90 days, a bar per day, an entry per outage.** Self-contained: styles, script and logo inline, as the live page is |
 | `favicon.svg` | The site's favicon, for the worker's `/favicon.svg` |
-| `before/` | The page as the worker served it on 22 December 2026 |
+| `regions.js` | The other region's status in the switch; only on the ThingsBoard Cloud version |
 | `data/` | Its two answers from the same moment, and `reports.json`, which is made up; for the lab |
 
-The name, host and IP address in `before/` and `data/` are placeholders; the measurements and the
-incidents are the QA instance's own. To see it, run the lab and open `/internal/status-page/`. The stage
+"The live page" below is the one the worker serves today. A copy from 22 December 2026 was in `before/` and is in the
+history, at `f20ef8f89`. The name, host and IP address in `data/` are placeholders; the measurements and the incidents are
+the QA instance's own. To see it, run the lab and open `/internal/status-page/`. The stage
 (`src/pages/internal/status-page/_stage.ts`) moves the saved data to today and makes the other states.
 
 ## What the integration needs
@@ -59,12 +62,13 @@ incidents are the QA instance's own. To see it, run the lab and open `/internal/
 - **A service is one label: an icon and its name.** The word for a status that is not up ("MQTT", "Degraded") stood
   beside it until 28 December; the team asked to drop it, because the icon already says there is a problem. The same on a
   phone and on a wide screen. Pointing at the icon or the name, or tapping it, lists every check as label, result and
-  detail: "IP address", "Down", the address. A component's tooltip says how many replicas are ready.
-- **A tooltip of a service in trouble opens with the status, by name and icon, since when and for how long.** Disruption and Unavailable are the same
-  failure, every check down, and only the 2 minutes between them differ. The time comes from the open incident with
-  the same severity in `live.json`; without one the line is left out.
+  detail: "IP", "Down", the address. A component's tooltip says how many replicas are ready.
+- **A tooltip of a service in trouble opens with the status, by name and icon, since when and for how long.** Disruption
+  and Unavailable are the same failure, every check down: it is Unavailable after 2 minutes. The time comes from the open
+  incident with the same severity in `live.json`; without one there is only the name.
 - **"Up" is green and "Down" is red**, always: a check has nothing between them. How bad it is for the service is said in
-  its row by the icon, and by the same icon with its name on the tooltip's first line. "0 of 6" replicas is red too, "5 of 6" yellow.
+  its row by the icon, and by the same icon with its name on the tooltip's first line. "0 of 6" replicas is red too, "5 of
+  6" yellow.
 - **Two sets of words, never mixed.** A service has one of the legend's five statuses, in its tooltip as in the banner, the
   bars and the incidents: Operational, Degraded, Disruption, Unavailable, No data. A single check, seen only in a
   tooltip, is "Up" or "Down". When one check of several is silent and the rest are up, the service
@@ -105,8 +109,9 @@ Looked at on 22 Dec 2026: GitHub, OpenAI, Claude, Cloudflare, Particle (IoT).
 
 - The same as ours: one overall status on top of all five; uptime bars with a figure per service (OpenAI, Claude,
   Particle).
-- They have, we do not: "Subscribe to updates" on all five; incidents written by a person, with a title and what
-  was affected (GitHub, OpenAI, Claude, Particle); planned maintenance (Cloudflare, Particle).
+- They have, we do not: "Subscribe to updates" on all five.
+- They had, and ours now has too: incidents written by a person, with a title and what was affected (GitHub, OpenAI,
+  Claude, Particle); planned maintenance (Cloudflare, Particle).
 - OpenAI's tooltip on a bad day names the incidents of that day. Ours now does too.
 - Where the status of one service stands: icon before the name on OpenAI and Cloudflare; the word "Operational" at
   the far right on Claude, Cloudflare and Particle; an icon at the far right and "Normal" under the name on GitHub.
@@ -137,15 +142,16 @@ notices and incidents by hand. "One line per check" in the lab is the same file 
 - **Every outage has a number** that never changes, and `#incident-51` in the address opens it. A link can go into a
   ticket.
 - **An entry** has its title, its services and the cause, or the latest update while it lasts. Without a report its
-  severity is the title, "Disruption", and the services stay in the grey line. More than three become "9 of 11 services". It says when the outage began and how long it
-  took; the end and the seconds are in its window, because a whole range beside the title squeezed it on a tablet.
+  severity is the title, "Disruption", and the services stay in the grey line. More than three become "9 of 11 services".
+  It says when the outage began and how long it took; the end and the seconds are in its window, because a whole range
+  beside the title squeezed it on a tablet.
 - **"Copy link" in the window** copies the address of that incident, without anything after "?". On a phone it is an icon.
 - **An entry opens in a window**, a sheet from the bottom on a phone: cause, impact, follow-up, updates with the newest
   first, and every failure with its own status and duration. Labels and chips share one column, so all the words start on
   one line. An update's chip says how far the work is: grey while nobody knows why (Investigating), blue once they do
   (Identified, Monitoring), green when it is over (Resolved). Yellow, orange and red only ever say how bad an outage is.
-  An outage that is not over has a dot and "Ongoing" in that colour. Back, Escape, the cross and a click beside it all close it and return to the entry. An outage without a report
-  says so and still lists what failed.
+  An outage that is not over has a dot and "Ongoing" in that colour. Back, Escape, the cross and a click beside it all
+  close it and return to the entry. An outage without a report says so and still lists what failed.
 - **The banner follows what people write.** An open incident added by hand keeps it from saying "All systems operational"
   while the checks see nothing. When there is a report, the banner has a button, "View incident", apart from the links to
   the services. Closing the window returns to that button.
@@ -183,13 +189,16 @@ under way. Both have the same two fields:
 
 ## The version for ThingsBoard Cloud
 
-In the lab as "ThingsBoard Cloud". The page is public, so it is a page of the site: the site's bar, menu and footer around
+In the lab under "Product". The page is public, so it is a page of the site: the site's bar, menu and footer around
 the same status content. The lab takes that content from `index.html` (`cloudParts` in `_stage.ts`), so the two stay equal.
 
-- **The header names the product**, "ThingsBoard Cloud status", because there is no customer to name. Under it is the
-  region's address, a link to the platform.
+- **The header names the product**, "ThingsBoard Cloud status" with the Cloud mark, because there is no customer to name.
+  Under it is the region's address, a link to the platform.
 - **A switch between North America and Europe**, each with an address of its own, because the two can fail apart from each
-  other. In the lab a picked state is North America's and Europe stays operational.
+  other. In the lab a picked state is North America's and Europe stays operational, except in "Europe is down".
+- **The region that is not open shows its status in the switch**, as an icon with a tooltip, so that trouble there is seen
+  from here. The open one has the banner. The page reads the other region's `live.json` too, every 30 seconds, and puts it
+  through the same rules as its own (`regions.js`).
 - **The theme switch is the one in the site's footer**, so the page has none.
 - **Its addresses are Cloud's own, and only names our docs already publish**: `thingsboard.cloud`, `mqtt.`, `coap.` and
   `int.`, with `eu.` for Europe. Which check uses which name is a placeholder (`CLOUD_ENDPOINTS` in `_stage.ts`).
@@ -201,7 +210,7 @@ the same status content. The lab takes that content from `index.html` (`cloudPar
   page (`FOOTER_STATUS` in `src/data/footer-map.ts`); the link needs the public address before it ships. Main has a newer
   footer, so it goes in there again.
 
-To ship it, the content becomes a component of this site and reads its data from the worker, one address per region, which
+To ship it, the content becomes a component of this site and reads its data from the worker, one address per region, each of which
 has to allow requests from thingsboard.io. Its tooltip has to keep clear of the site's bar, which stays on screen. The site
 does not run on the Cloud servers, so the page stays up when they are down. The bar's announcement strip still shows above
 an outage; leaving it out on this page needs a setting it does not have.
@@ -222,18 +231,18 @@ From a review of the code on 22 December 2026.
 
 1. **There are no automated tests.** Adding samples up by day, the month views and the uptime figures are what a customer
    could dispute, and they were checked by scripts that are not kept here. The worker's repository should test them.
-2. **Days and staleness follow the reader's clock**, as on the live page. A clock that is wrong by hours shows "stale" or
-   an empty last bar.
+2. **Days and staleness follow the reader's clock**, as on the live page. A clock that is wrong by hours says that the data
+   is out of date, or shows an empty last bar.
 
 ## Open questions
 
 Reviewed on 28 December 2026. The ones marked **blocks** change what gets built.
 
-For whoever owns the task (Volodymyr Babak):
-
 Settled on 28 December 2026: each customer has a page of its own that does not depend on their cluster, and gets the link
 during onboarding; it opens without a login, which may come later for those who ask; the team adds maintenance and
 incidents by hand; a ThingsBoard Cloud page is wanted, but it is not part of this task and is waiting for metrics to show.
+
+For whoever owns the task:
 
 1. **Does an incident added by hand count in the uptime?** Now it does not, and the bars stay green for that day.
 2. **Does our uptime match the SLA's?** Private Cloud has one in its contracts: 99.9% on Launch and Growth, 99.95% on Scale
@@ -247,7 +256,7 @@ incidents by hand; a ThingsBoard Cloud page is wanted, but it is not part of thi
 4. **Should the page have a link to support?** Somebody who opens it during an outage has nothing to do there but read.
    Subscribing to updates is under "Proposals for later".
 
-For the worker's team (Andrii Ponomarov):
+For the worker's team:
 
 1. **Where is the worker's code, and who puts the page in?** (blocks) We did not find the repository.
 2. **Where do the checks run from?** (blocks) If it is inside the customer's cluster, a complete outage stops the checks
@@ -282,8 +291,3 @@ Not part of this version, and not asked for yet.
      form would take, should the team want one after all. It sends nothing (`askForUpdates`), and `/feed.xml` does not
      exist. A real one needs the worker to send a link to confirm, keep the addresses and unsubscribe them.
 3. **A login**, for the customers who ask for one.
-
-## Not solved here
-
-- **Where the team writes.** The page shows reports, incidents added by hand and maintenance, but there is no form or tool
-  for entering them.

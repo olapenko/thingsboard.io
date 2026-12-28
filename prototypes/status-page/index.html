@@ -829,10 +829,6 @@ function joinServices(checks) {
   }, []);
 }
 
-function countOf(number, noun) {
-  return number + " " + noun + (number === 1 ? "" : "s");
-}
-
 var OVERALL = {
   2: { tone: "yellow", title: "Some services are degraded" },
   3: { tone: "orange", title: "Service disruption" },
@@ -867,7 +863,7 @@ function overallState(data) {
     return Object.assign({ text: ["Affected: "].concat(joinServices(down), "."), incident: written && written.id }, OVERALL[worst]);
   }
   if (silent.length) return { tone: "none", title: "Some checks are not reporting", text: ["No data from "].concat(joinServices(silent), ". Everything else is operational.") };
-  return { tone: "green", title: "All systems operational", text: countOf(protocols.length, "endpoint") + " and " + countOf(data.components.length, "component") + " are healthy." };
+  return { tone: "green", title: "All systems operational", text: "All " + checks.length + " services are healthy." };
 }
 
 var linkedService = (/^#service-(.+)$/.exec(location.hash) || [])[1] || "";
@@ -1934,7 +1930,7 @@ function renderLegend() {
     ["degraded", "Some endpoints are failing, or only part of the component replicas are ready."],
     ["disruption", "Short outage: the whole service is down for 2 minutes or less."],
     ["unavailable", "Long outage: the whole service is down for more than 2 minutes."],
-    ["no_data", "No telemetry is available for the monitored period."],
+    ["no_data", "The checks sent no results for this period."],
   ];
   return el("ul", { className: "legend", "aria-label": "What the statuses mean" }, statuses.map(function (status) {
     var tone = toneOf(status[0]);
@@ -2109,14 +2105,13 @@ function expiryAt(timestamp) {
   return Date.parse(timestamp) + STALE_MS;
 }
 
-function showSnapshot(snapshot, refreshFailed) {
-  var data = snapshot.data;
+// What there is to draw from an answer, and when it stops being true: a check that has said nothing for ten minutes is silent.
+function viewOf(data, refreshFailed) {
   var now = Date.now();
   var expires = expiryAt(data.generatedAt);
   var stale = !(expires > now);
-  var updated = new Date(data.generatedAt);
-  var warning = refreshFailed ? "Status refresh failed. Showing the last available history."
-    : stale ? "Status data is stale. Showing the last available history." : "";
+  var warning = refreshFailed ? "The status could not be refreshed. Showing the last available history."
+    : stale ? "The status data is out of date. Showing the last available history." : "";
   var nextExpiry = warning ? Infinity : expires;
   function currentStatus(sample) {
     var sampleExpiry = expiryAt(sample.lastChecked);
@@ -2128,13 +2123,23 @@ function showSnapshot(snapshot, refreshFailed) {
     var protocol = entry[1];
     return [entry[0], Object.assign({}, protocol, { latestEndpoints: protocol.latestEndpoints.map(currentStatus) })];
   }));
-  var view = { protocols: protocols, components: data.components.map(currentStatus), incidents: data.incidents, openIncidents: data.openIncidents, outages: data.outages, maintenance: data.maintenance, asOf: updated.getTime(), warning: warning };
+  var view = { protocols: protocols, components: data.components.map(currentStatus), incidents: data.incidents, openIncidents: data.openIncidents, outages: data.outages, maintenance: data.maintenance, asOf: Date.parse(data.generatedAt), warning: warning };
+  return { view: view, nextExpiry: nextExpiry };
+}
+
+function showSnapshot(snapshot, refreshFailed) {
+  var data = snapshot.data;
+  var now = Date.now();
+  var updated = new Date(data.generatedAt);
+  var current = viewOf(data, refreshFailed);
+  var view = current.view;
+  var nextExpiry = current.nextExpiry;
   // The archive is covered by its version, so only what live.json carries is compared.
   // How long an open incident has lasted is compared as it is shown, so a tooltip counts on through an outage.
   var lasted = data.openIncidents.map(function (inc) { return durationText({ startTs: inc.startTs, endTs: view.asOf }); });
   var works = data.maintenance.map(function (work) { return [work, work.startTs <= now, work.endTs <= now]; });
   // lastChecked affects the expiry timer and isReporting, but is never displayed.
-  var serialized = JSON.stringify([warning, data.archiveVersion, protocols, view.components, data.openIncidents, lasted, data.openOutages, works], function (key, value) {
+  var serialized = JSON.stringify([view.warning, data.archiveVersion, view.protocols, view.components, data.openIncidents, lasted, data.openOutages, works], function (key, value) {
     return key === "lastChecked" || key === "timeline90" ? undefined : value;
   });
   if (serialized !== lastRenderedView) {
