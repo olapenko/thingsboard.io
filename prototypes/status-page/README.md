@@ -20,22 +20,13 @@ incidents are the QA instance's own. To see it, run the lab and open `/internal/
 
 ## What the integration needs
 
-1. **The template.** The instance's name stands in two places, `<title>` and `.brand-copy`, both "ACME status".
+1. **The template.** The instance's name stands in two places, `<title>` ("ACME status") and `.brand-copy` ("ACME").
 2. **No change to the data.** The page reads the same `/live.json` and `/archive.json?v=`, schema version 3.
    Loading, refreshing, staleness and merging are the live page's own code.
 3. **Fonts.** The site's face is Ubuntu, and the worker's policy blocks every font. To have it, serve
    `/fonts/ubuntu-400.woff2`, `-500` and `-700` (from `@fontsource/ubuntu`, about 95 KB together) and add
    `font-src 'self'`. Without that the page falls back to the system font and still works.
 4. **The favicon**, from this folder.
-
-## To confirm with the worker's team
-
-- **The overall status** is worked out on the page from the checks it shows, so it always agrees with
-  them. `live.json` has its own `overall`; the two should use one rule.
-- **"Ongoing"** is shown on every incident in `live.json`, taking those as the open ones and the archive as closed.
-- **Availability is cut, not rounded:** 99.996% reads 99.99%, so "100%" means no failed check. If contracts
-  quote this number, agree on it first.
-- **A new check** that `SERVICES` does not list shows its own name, under "Other".
 
 ## What changed for the reader
 
@@ -50,6 +41,14 @@ incidents are the QA instance's own. To see it, run the lab and open `/internal/
 - **The list has no card** (chosen on 22 December): a day's incidents run together and a thin line separates the days.
   Three other layouts, grey day sections with separate tiles, the same with the day joined, and one card, stay in the
   lab's "Incidents" switch. Their styles are in `layouts.css`, not in the page.
+- **The customer's name leads the page**, with "Private Cloud status" in small type above it and the ThingsBoard logo on
+  the right; a phone shows only the logo's symbol. The header has no bar, and the banner's title is smaller than the name.
+- **The theme switch is in the footer**, with the same three choices as on thingsboard.io: System, Light and Dark. System
+  is the default and follows the device while the page is open.
+- **The time of the last update is in the banner**, with its date, level with the title; on a phone it is under the text. It
+  is the time of the data, `generatedAt`, not of the page load, so it also says how old stale data is.
+- **The banner is a white card** with a 4px ribbon in the status's colour on its left side. That side is square, so the
+  ribbon runs straight; the right side is rounded like the cards below.
 - **The services named in the banner are links** to their rows: a faint underline, stronger on hover, never a
   colour of their own. The page scrolls there and marks the row for a moment. `#service-<key>` in the address does
   the same, so a link to one service can be sent to someone.
@@ -69,18 +68,22 @@ incidents are the QA instance's own. To see it, run the lab and open `/internal/
   open at once. It does not fade, repeat the name under the pointer, or mark what is fine with an icon.
 - **A coloured bar's tooltip lists the incidents behind it**, newest first: time, severity and how long. Its times are
   in UTC, like every time on the page.
-- Each status has its own icon, and a colour means the same thing everywhere. The legend is one line; each
+- Each status has its own outline: circle, triangle, diamond, square. They can be told apart in grey and at 16px; before
+  28 December three of the four were circles. A colour means the same thing everywhere. The legend is one line; each
   status explains itself on hover, focus or tap.
 - **One bar is always one UTC day.** A wide screen has the last 90; the switch between 30, 60 and 90 days is gone. A day
   takes the worst status it had. The page adds the samples up by date itself, and the figures are the same as the live
   page's.
+- **Between 641 and 960px the bars have a line of their own**, under the name and the figure. On one line ninety of them
+  would be 2px each. This way the days and the figures are the same as on a wide screen, at the cost of a longer card.
+  Showing 60 days there was tried on 28 December and dropped: the uptime then changed with the width of the window.
 - **A phone shows a month at a time**, because ninety bars are too thin to read or touch there. It opens with the last 30
   days; arrows lead to the two calendar months before. The month that has just ended is whole, though the first view had
   some of its days. The figures are for the month on screen. The ninety days can begin a day or two into the oldest month;
   its scale then says from when.
 - **The scale is on the card's first line**, right above the bars, on a phone too. Under eleven rows it was easy to miss.
-  On a wide screen the same line names the figures, "Uptime". A phone has no such column, and the word on every row would
-  be too much, so there the figures go without a name. "One bar per day" stands beside "Services".
+  On a wide screen the same line names the figures, "Uptime". Up to 960px they are not a column, and the word on every
+  row would be too much, so there they go without a name. "One bar per day" stands beside "Services".
 - **The groups have names and no descriptions.** Engineers read this page, and "Transports" needs no explaining to them.
 - **On a phone the card runs edge to edge**, from 640px down, where a row puts its bars under its name. The bars keep
   their padding and line up with the rest of the page. The strip is read as a whole: touch it, slide, and a bubble names
@@ -152,6 +155,25 @@ failures, gives the numbers and **keeps** them: an outage has to have the same n
 90 days. The lab counts from 1 only because its data never changes (`outagesOf` in `_stage.ts` shows the rule). Somebody
 also has to write the reports, and they have to be kept somewhere.
 
+## The version for ThingsBoard Cloud
+
+In the lab as "ThingsBoard Cloud". The page is public, so it is a page of the site: the site's bar, menu and footer around
+the same status content. The lab takes that content from `index.html` (`cloudParts` in `_stage.ts`), so the two stay equal.
+
+- **The header names the product**, "ThingsBoard Cloud status", because there is no customer to name. Under it is the
+  region's address, a link to the platform.
+- **A switch between North America and Europe**, each with an address of its own, because the two can fail apart from each
+  other. In the lab a picked state is North America's and Europe stays operational.
+- **The theme switch is the one in the site's footer**, so the page has none.
+- **"Cloud status" in the footer's bottom row leads here**, on every page and in the docs. In this build it opens the lab's
+  page (`FOOTER_STATUS` in `src/data/footer-map.ts`); the link needs the public address before it ships. Main has a newer
+  footer, so it goes in there again.
+
+To ship it, the content becomes a component of this site and reads its data from the worker, one address per region, which
+has to allow requests from thingsboard.io. Its tooltip has to keep clear of the site's bar, which stays on screen. The site
+does not run on the Cloud servers, so the page stays up when they are down. The bar's announcement strip still shows above
+an outage; leaving it out on this page needs a setting it does not have.
+
 ## Weak points
 
 From a review of the code on 22 December 2026.
@@ -171,15 +193,41 @@ From a review of the code on 22 December 2026.
 
 ## Open questions
 
-Logged on 22 December 2026. Not asked yet.
+Reviewed on 28 December 2026. Not asked yet. The ones marked **blocks** change what gets built.
 
-1. **How does a customer reach the page?** The task does not say. A link inside the platform is not enough:
-   when the platform is down, so is the link. The address has to reach them another way too.
-2. **Should it open without a login?** It does today, and its tooltips show server addresses.
-3. **Should ThingsBoard Cloud have the same page, public and linked from the website?** Proposed by
-   Oleksii, since the site sells Cloud. The pricing FAQ (`src/data/pricing/faq/tb-cloud.ts`) already says a status
-   page is in progress. To settle: who owns it, whether Cloud is measured the same way, one page or one per
-   region, and whether we are ready to publish our uptime.
+For whoever owns the task (Volodymyr Babak):
+
+1. **How does a customer reach the page?** (blocks) The task does not say. A link inside the platform is not enough:
+   when the platform is down, so is the link.
+2. **Should it open without a login?** (blocks) It does today, and its tooltips show server addresses.
+3. **Do we want outages with reports?** (blocks) If so, who writes them, how soon after an outage, and who announces
+   planned maintenance?
+4. **Does our uptime match the SLA's?** Private Cloud has one in its contracts: 99.9% on Launch and Growth, 99.95% on Scale
+   and Enterprise (Trust Center on main; the formula and exclusions are in the Private Cloud SLA). Does planned
+   maintenance count, and is cutting instead of rounding right? 99.996% reads 99.99% here, so "100%" means no failed check.
+   ThingsBoard Cloud has no published commitment.
+5. **Should a failure of under a second count?** On the QA instance 189 of the 286 failures were that short, and each one
+   colours its whole day. About two thirds of the coloured bars have nothing longer behind them. Showing them is honest, and it
+   makes a healthy service look shaky.
+6. **What should a customer be able to do from the page during an outage?** All five pages we compared with let people
+   subscribe to updates; a link to support would help too.
+7. **Should ThingsBoard Cloud have the same page, public and linked from the website?** Proposed by Oleksii, since the
+   site sells Cloud. The pricing FAQ (`src/data/pricing/faq/tb-cloud.ts`) already says a status page is in progress. To
+   settle: who owns it, whether Cloud is measured the same way, and one page or one per region. This page does not wait
+   for the answer.
+
+For the worker's team (Andrii Ponomarov):
+
+1. **Where is the worker's code, and who puts the page in?** (blocks) We did not find the repository.
+2. **Can the status system group failures into outages,** give each a number that never changes, and store reports and
+   maintenance? (blocks the version with outages) See "What the worker would have to do".
+3. **Whose overall status counts?** The page works it out from the checks it shows, so it always agrees with them.
+   `live.json` has its own `overall`; the two should use one rule.
+4. **When one check of a service is silent and the others are up, is the service operational?** We say yes and show "No
+   data" only in the tooltip. The live page shows it in the row.
+5. **Is every incident in `live.json` still going on?** We show them all as "Ongoing" and take the archive as closed.
+6. **Can the worker serve three font files** and allow them in its policy? Without them the page uses the system font.
+7. **Will there be new checks?** One that `SERVICES` does not list shows its own name, under "Other".
 
 ## Not solved here
 

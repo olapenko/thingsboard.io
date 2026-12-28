@@ -3,6 +3,7 @@ import Workbench from '@root/pages/internal/_Workbench.astro';
 import Direction from '@root/pages/internal/_Direction.astro';
 import Frames from '@root/pages/internal/_Frames.astro';
 import StateControls from '@root/pages/internal/_StateControls.astro';
+import { CLOUD_REGIONS } from '@util/cloud-regions';
 import { INCIDENTS, SCENARIOS, STAGE } from '@root/pages/internal/status-page/_stage';
 
 /**
@@ -12,7 +13,9 @@ import { INCIDENTS, SCENARIOS, STAGE } from '@root/pages/internal/status-page/_s
  * tab (where there are tabs), what the data says, and how the incidents are laid out (where there are none).
  */
 const route = (variant: string) => `${STAGE}/${variant}/operational.html?view=endpoints&incidents=${INCIDENTS[0].id}`;
+const CLOUD = `${STAGE}/cloud/${CLOUD_REGIONS[0].id}/operational/?view=endpoints`;
 const DESKTOP = [{ w: 1200, h: 1500 }];
+const TABLET = [{ w: 768, h: 1100 }];
 ---
 
 <Workbench
@@ -91,6 +94,7 @@ const DESKTOP = [{ w: 1200, h: 1500 }];
 	>
 		<div class="sp">
 			<Frames route={route('after')} frames={DESKTOP} says={{ 1200: 'Desktop' }} />
+			<Frames route={route('after')} frames={TABLET} says={{ 768: 'Tablet' }} />
 			<Frames route={route('after')} phone says={{ 375: 'Phone' }} />
 		</div>
 	</Direction>
@@ -102,7 +106,20 @@ const DESKTOP = [{ w: 1200, h: 1500 }];
 	>
 		<div class="sp">
 			<Frames route={route('outages')} frames={DESKTOP} says={{ 1200: 'Desktop' }} />
+			<Frames route={route('outages')} frames={TABLET} says={{ 768: 'Tablet' }} />
 			<Frames route={route('outages')} phone says={{ 375: 'Phone' }} />
+		</div>
+	</Direction>
+
+	<Direction
+		name="ThingsBoard Cloud"
+		note="The same page for our own Cloud: public, so inside the site, with its bar, menu and footer, and a switch between the two regions. The data is the QA instance's; a state picked above is North America's, Europe stays operational."
+		source="src/pages/internal/status-page/stage/cloud/[region]/[scenario].astro"
+	>
+		<div class="sp">
+			<Frames route={CLOUD} frames={DESKTOP} says={{ 1200: 'Desktop' }} />
+			<Frames route={CLOUD} frames={TABLET} says={{ 768: 'Tablet' }} />
+			<Frames route={CLOUD} phone says={{ 375: 'Phone' }} />
 		</div>
 	</Direction>
 
@@ -152,7 +169,7 @@ const DESKTOP = [{ w: 1200, h: 1500 }];
 			buttons.forEach((x) => x.setAttribute('aria-pressed', String(picked[x.dataset.sp!] === x.dataset.v)));
 			document.querySelectorAll<HTMLIFrameElement>('iframe[data-fr-route]').forEach((frame) => {
 				frame.dataset.frRoute = frame.dataset
-					.frRoute!.replace(/[^/]+\.html/, `${picked.scenario}.html`)
+					.frRoute!.replace(/[^/]+(\.html|\/)(?=\?)/, `${picked.scenario}$1`)
 					.replace(/view=\w+/, `view=${picked.view}`)
 					.replace(/incidents=\w+/, `incidents=${picked.incidents}`);
 			});
@@ -171,9 +188,14 @@ const DESKTOP = [{ w: 1200, h: 1500 }];
 		flex-wrap: wrap;
 	}
 
-	/* The tab is picked only where there are tabs, the incidents' layout only where there are none. */
+	/* The tab is picked only where there are tabs, the incidents' layout only in the versions that carry the others. */
 	:global(body:not(:has(:is([data-direction='tabs'], [data-direction='live-today']):not([hidden])))) .page-ctl--tab,
-	:global(body:has(:is([data-direction='tabs'], [data-direction='live-today']):not([hidden]))) .page-ctl--incidents {
+	:global(
+			body:has(
+				:is([data-direction='tabs'], [data-direction='live-today'], [data-direction='thingsboard-cloud']):not([hidden])
+			)
+		)
+		.page-ctl--incidents {
 		display: none;
 	}
 </style>

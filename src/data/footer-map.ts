@@ -265,6 +265,16 @@ export const FOOTER_LEGAL: FooterLink[] = [
 ];
 
 /**
+ * Beside the legal links, because that row is in every footer, the docs' too, and a status page is
+ * looked for when something is broken. PROTOTYPE: it opens the lab's page. It needs the public address
+ * before it leaves the lab.
+ */
+export const FOOTER_STATUS: FooterLink = {
+	label: 'Cloud status',
+	href: '/internal/status-page/stage/cloud/us/operational/',
+};
+
+/**
  * The newsletter block: the heading and consent line from main's footer; the lede rewritten
  * (2026-09-30). It promised "no sales mail", and the list does carry product news, so the promise
  * is the one that holds — no spam — and "roughly monthly" becomes plain words. "About once a

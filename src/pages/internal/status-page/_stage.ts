@@ -38,6 +38,8 @@ export const SCENARIOS = [
 	{ id: 'degraded', label: 'Degraded' },
 	{ id: 'disruption', label: 'Disruption' },
 	{ id: 'unavailable', label: 'Unavailable' },
+	{ id: 'mixed', label: 'Several problems' },
+	{ id: 'all-down', label: 'Everything down' },
 	{ id: 'no-data', label: 'No data' },
 	{ id: 'stale', label: 'Stale' },
 	{ id: 'quiet', label: 'No incidents' },
@@ -150,6 +152,18 @@ export async function liveJson(scenario: Scenario): Promise<Live> {
 	if (scenario === 'degraded') fail('degraded', 4, ['mqtt'], ['tb-js-executor'], true);
 	if (scenario === 'disruption') fail('disruption', 1, ['https', 'coap']);
 	if (scenario === 'unavailable') fail('unavailable', 14, ['login', 'ws'], ['tb-core']);
+	if (scenario === 'mixed') {
+		fail('degraded', 9, ['mqtt'], ['tb-js-executor'], true);
+		fail('disruption', 2, ['coap']);
+		fail('unavailable', 22, ['login'], ['tb-web-report']);
+	}
+	if (scenario === 'all-down')
+		fail(
+			'unavailable',
+			17,
+			Object.keys(live.protocols),
+			live.components.map((c) => c.component)
+		);
 	if (scenario === 'no-data') {
 		live.protocols.ws.latestEndpoints.forEach((e) => (e.isReporting = false));
 		live.components.find((c) => c.component === 'tb-web-report')!.isReporting = false;
@@ -292,6 +306,59 @@ export async function stagePage(variant: Variant, scenario: Scenario): Promise<s
 		.replace(/"\/favicon\.svg[^"]*"/, '"/favicon.svg"')
 		.replaceAll('/fonts/ubuntu-', `${STAGE}/fonts/ubuntu-`)
 		.replace('<style>', `${STATE_SCRIPT}\n<style>`);
+}
+
+/**
+ * THE SAME PAGE INSIDE THE SITE, for ThingsBoard Cloud: what `stage/cloud/` puts between the site's bar and footer. The
+ * bar, the footer and the theme switch are the site's, so the file's own header and footer stay out, and its styles are
+ * held to its content (`.status`) and to its tooltip, which stands on <body> and gets a wrapper there: a scoped rule does
+ * not reach the element its scope starts at. The tooltip also has to keep clear of the site's bar, which stays on screen.
+ */
+export async function cloudParts(scenario: Scenario): Promise<{ css: string; content: string; script: string }> {
+	const html = await readFile(join(ROOT, VARIANTS.after), 'utf8');
+	const between = (from: string, to: string) => {
+		const start = html.indexOf(from);
+		const end = html.indexOf(to, start);
+		if (start < 0 || end < 0) throw new Error(`The status page has no "${start < 0 ? from : to}"`);
+		return html.slice(start, end);
+	};
+	const swap = (text: string, from: string | RegExp, to: string) => {
+		const next = text.replace(from, to);
+		if (next === text) throw new Error(`The status page has no ${from}`);
+		return next;
+	};
+
+	let css = between('<style>', '</style>').slice('<style>'.length);
+	css = swap(css, /^ *@font-face.*\n/gm, '');
+	css = swap(css, '  :root {', '  :scope {');
+	css = swap(css, '  :root[data-theme="dark"] {', '  :root[data-theme="dark"] :scope {');
+	css = swap(css, /:root\[data-theme="dark"\] (?=\.)/g, ':root[data-theme="dark"] :scope ');
+	css = swap(css, /^ {2}body \{.*$/m, '  :scope { color:var(--text); font:400 16px/1.5 var(--font); }');
+
+	const data = `${STAGE}/data/${scenario}`;
+	let script = between('<script>\nvar SEVERITY', '</script>').slice('<script>'.length);
+	// Its theme switch goes with its footer.
+	script = swap(script, /\/\/ System is what a reader has[\s\S]*?(?=\/\/ The rows change shape)/, '');
+	script = swap(script, '"/live.json"', `"${data}/live.json"`);
+	script = swap(script, '"/archive.json?v="', `"${data}/archive.json?v="`);
+
+	script = swap(
+		script,
+		'document.body.appendChild(el("div", { className: "tip"',
+		'document.body.appendChild(el("div", { className: "status-tip" })).appendChild(el("div", { className: "tip"'
+	);
+
+	script = swap(
+		script,
+		'if (top < 8)',
+		'if (top < document.querySelector("header").getBoundingClientRect().bottom + 8)'
+	);
+
+	return {
+		css: `@scope (.status, .status-tip) {${css}}`,
+		content: between('<section id="overall"', '</main>'),
+		script: `(function () {${script}})();`,
+	};
 }
 
 /** The worker's policy today, with the one line the prototype asks for: fonts from its own address. */

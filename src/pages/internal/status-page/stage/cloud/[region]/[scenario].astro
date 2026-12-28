@@ -1,0 +1,111 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import Link from '@components/ui/Link.astro';
+import Segmented from '@components/ui/Segmented.astro';
+import StageState from '@root/pages/internal/chrome/stage/_StageState.astro';
+import { SCENARIOS, cloudParts, type Scenario } from '@root/pages/internal/status-page/_stage';
+import { CLOUD_REGIONS } from '@util/cloud-regions';
+
+/**
+ * THE STATUS PAGE FOR THINGSBOARD CLOUD: public, so it is a page of the site, with the site's bar, menu and footer. What
+ * is between them is `prototypes/status-page/index.html`, the file the Private Cloud page is.
+ *
+ * Its header differs in two things. There is no customer to name, so the title is the product's; and Cloud runs in two
+ * regions that fail apart from each other, so the header has a switch between them. Each region has an address of its
+ * own, which can be sent to someone.
+ *
+ * The data is the QA instance's, as in the other versions. Europe is always operational here, so that a state picked in
+ * the lab shows trouble in one region and not in the other.
+ */
+export function getStaticPaths() {
+	return CLOUD_REGIONS.flatMap((region) =>
+		SCENARIOS.map((s) => ({ params: { region: region.id, scenario: s.id }, props: { region, scenario: s.id } }))
+	);
+}
+
+const { region, scenario } = Astro.props;
+const shown: Scenario = region.id === 'eu' ? 'operational' : scenario;
+// The switch's thumb is white in the dark theme too, where the kit's own ink for the chosen label is near white.
+const INK = '#17181c';
+const { css, content, script } = await cloudParts(shown);
+---
+
+<BaseLayout
+	title="ThingsBoard Cloud status"
+	description="Stage: the status page of ThingsBoard Cloud (internal)."
+	noIndex
+>
+	<StageState />
+	<style is:inline set:html={css}></style>
+	<div class="status not-content">
+		<div class="shell">
+			<div class="cloud-head" data-region={region.id}>
+				<div>
+					<h1 class="cloud-head__title">ThingsBoard Cloud status</h1>
+					<p class="cloud-head__address">
+						<Link href={`https://${region.host}`} size="sm" external>
+							{region.host}
+						</Link>
+					</p>
+				</div>
+				<Segmented
+					label="Region"
+					name="status-region"
+					size="sm"
+					selected={CLOUD_REGIONS.indexOf(region)}
+					options={CLOUD_REGIONS.map((r) => ({ label: r.name, value: r.id, color: INK }))}
+				/>
+			</div>
+			<Fragment set:html={content} />
+		</div>
+	</div>
+	<script is:inline set:html={script}></script>
+</BaseLayout>
+
+<script>
+	import { setSegmented, type SegmentedSelect } from '@util/segmented';
+
+	const head = document.querySelector<HTMLElement>('.cloud-head')!;
+	const region = head.dataset.region!;
+
+	document.addEventListener('segmented:select', (event) => {
+		const { name, value } = (event as CustomEvent<SegmentedSelect>).detail;
+		if (name === 'status-region')
+			location.assign(location.pathname.replace(`/cloud/${region}/`, `/cloud/${value}/`) + location.search);
+	});
+
+	// Back can bring the page out of the browser's memory as it was left, with the other region pressed.
+	addEventListener('pageshow', (event) => {
+		if (event.persisted) setSegmented(head.querySelector<HTMLElement>('[data-segmented-toggle]')!, region);
+	});
+</script>
+
+<style lang="scss">
+	@use '../../../../../../styles/variables' as *;
+
+	.status {
+		background: var(--bg);
+	}
+
+	.cloud-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: $spacing-4 $spacing-6;
+		padding: $spacing-12 0 $spacing-6;
+
+		@include media-down(md) {
+			padding: $spacing-8 0 $spacing-5;
+		}
+	}
+
+	.cloud-head__title {
+		@include type-section;
+		margin: 0;
+	}
+
+	.cloud-head__address {
+		margin: $spacing-2 0 0;
+	}
+</style>
